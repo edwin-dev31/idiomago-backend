@@ -1,5 +1,6 @@
 package com.linguanova.idiomago.presentation.controller;
 
+import com.linguanova.idiomago.config.security.AuthenticatedUserService;
 import com.linguanova.idiomago.presentation.dto.reaction.CreateReactionDTO;
 import com.linguanova.idiomago.presentation.dto.reaction.ReactionDTO;
 import com.linguanova.idiomago.service.impl.ReactionService;
@@ -16,9 +17,11 @@ import java.util.List;
 public class ReactionController {
 
     private final ReactionService service;
+    private final AuthenticatedUserService authenticatedUserService;
 
     @PostMapping
     public ReactionDTO create(@RequestBody CreateReactionDTO dto) {
+        dto.setUserId(authenticatedUserService.getCurrentUserId());
         return service.create(dto);
     }
 
@@ -38,11 +41,12 @@ public class ReactionController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Object> delete(@PathVariable Long id) {
-        boolean deleted = service.delete(id);
+        Long currentUserId = authenticatedUserService.getCurrentUserId();
+        boolean deleted = service.delete(id, currentUserId);
         if (deleted) {
-            return ResponseEntity.noContent().build(); // 204
+            return ResponseEntity.noContent().build();
         } else {
-            return ResponseEntity.status(404).body(new ErrorResponse("Reaction not fount"));
+            return ResponseEntity.status(404).body(new ErrorResponse("Reaction not found"));
         }
     }
 }

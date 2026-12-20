@@ -1,21 +1,23 @@
 package com.linguanova.idiomago.external.cloudinary;
 
+import lombok.Getter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 
+@Getter
 @Configuration
 public class CloudinaryConfig {
 
-    public static String cloudName;
-    public static String apiKey;
-    public static String apiSecret;
+    private final String cloudName;
+    private final String apiKey;
+    private final String apiSecret;
 
     public CloudinaryConfig(
-            @Value("${cloudinary.cloud.name}") String name,
-            @Value("${cloudinary.api.key}")  String key,
-            @Value("${cloudinary.api.secret}")  String secret) {
-        CloudinaryConfig.cloudName = name;
-        CloudinaryConfig.apiKey = key;
-        CloudinaryConfig.apiSecret = secret;
+            @Value("${cloudinary.cloud.name}") String cloudName,
+            @Value("${cloudinary.api.key}") String apiKey,
+            @Value("${cloudinary.api.secret}") String apiSecret) {
+        this.cloudName = cloudName;
+        this.apiKey = apiKey;
+        this.apiSecret = apiSecret;
     }
 }

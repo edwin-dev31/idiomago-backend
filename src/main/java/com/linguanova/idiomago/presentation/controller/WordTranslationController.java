@@ -1,5 +1,6 @@
 package com.linguanova.idiomago.presentation.controller;
 
+import com.linguanova.idiomago.config.security.AuthenticatedUserService;
 import com.linguanova.idiomago.presentation.dto.wordTranslation.CreateWordTranslationDTO;
 import com.linguanova.idiomago.presentation.dto.wordTranslation.UpdateWordTranslationDTO;
 import com.linguanova.idiomago.presentation.dto.wordTranslation.WordTranslationDTO;
@@ -19,9 +20,13 @@ import java.util.List;
 public class WordTranslationController {
 
 	private final WordTranslationService service;
+	private final AuthenticatedUserService authenticatedUserService;
 
-	public WordTranslationController(WordTranslationService service) {
+	public WordTranslationController(
+			WordTranslationService service,
+			AuthenticatedUserService authenticatedUserService) {
 		this.service = service;
+		this.authenticatedUserService = authenticatedUserService;
 	}
 
 	@GetMapping
@@ -44,13 +49,14 @@ public class WordTranslationController {
 	@PutMapping("/{id}")
 	public ResponseEntity<Object> updateTranslation(@PathVariable Long id,
 											   @RequestBody UpdateWordTranslationDTO dto) {
+		dto.setUserId(authenticatedUserService.getCurrentUserId());
 		try {
 			WordTranslationDTO updated = service.update(id, dto);
 			return ResponseEntity.ok(updated);
 		} catch (UnauthorizedException e) {
 			return ResponseEntity.status(HttpStatus.FORBIDDEN)
 					.body(new ErrorResponse(e.getMessage()));
-		} catch (EntityNotFoundException e) {
+		} catch (EntityNotFoundException | ResourceNotFoundException e) {
 			return ResponseEntity.status(HttpStatus.NOT_FOUND)
 					.body(new ErrorResponse(e.getMessage()));
 		}
@@ -58,9 +64,10 @@ public class WordTranslationController {
 
 	@DeleteMapping("/{id}")
 	public ResponseEntity<Object> deleteTranslation(@PathVariable Long id,
-											   @RequestParam Long userId) {
+											   @RequestParam(required = false) Long userId) {
+		Long currentUserId = authenticatedUserService.getCurrentUserId();
 		try {
-			service.delete(id, userId);
+			service.delete(id, currentUserId);
 			return ResponseEntity.noContent().build();
 		} catch (UnauthorizedException e) {
 			return ResponseEntity.status(HttpStatus.FORBIDDEN)
@@ -70,7 +77,6 @@ public class WordTranslationController {
 					.body(new ErrorResponse(e.getMessage()));
 		}
 	}
-
 
 	@GetMapping("/language/id/{langId}")
 	public List<WordTranslationDTO> getByLanguegaWordName(@PathVariable Long langId) {

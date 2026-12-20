@@ -5,6 +5,7 @@ import com.linguanova.idiomago.presentation.dto.user.CreateUserDTO;
 import com.linguanova.idiomago.service.impl.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
@@ -14,17 +15,20 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.util.UUID;
 
-import static com.linguanova.idiomago.util.AppRoutes.FRONTEND_REDIRECTION_URL;
-
 @Component
 public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccessHandler {
 
     private final JwtUtil jwtUtil;
     private final UserService userService;
+    private final String frontendBaseUrl;
 
-    public OAuth2AuthenticationSuccessHandler(JwtUtil jwtUtil, @Lazy UserService userService) {
+    public OAuth2AuthenticationSuccessHandler(
+            JwtUtil jwtUtil,
+            @Lazy UserService userService,
+            @Value("${app.frontend.base-url:http://localhost:5173}") String frontendBaseUrl) {
         this.jwtUtil = jwtUtil;
         this.userService = userService;
+        this.frontendBaseUrl = frontendBaseUrl;
     }
 
     @Override
@@ -68,7 +72,7 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
         Long userId = userService.findByEmail(email).get().getId();
 
         String jwt = jwtUtil.generateToken(email);
-        String redirectUrl = FRONTEND_REDIRECTION_URL + jwt + "&userId=" + userId;
+        String redirectUrl = frontendBaseUrl + "/oauth2-success?token=" + jwt + "&userId=" + userId;
 
         response.sendRedirect(redirectUrl);
     }

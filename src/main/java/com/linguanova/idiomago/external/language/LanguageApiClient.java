@@ -17,8 +17,8 @@ public class LanguageApiClient {
 
     private final RestTemplate restTemplate;
 
-    public LanguageApiClient() {
-        this.restTemplate = new RestTemplate();
+    public LanguageApiClient(RestTemplate restTemplate) {
+        this.restTemplate = restTemplate;
     }
 
     public List<Map<String, String>> fetchLanguagesFromExternalApi() {

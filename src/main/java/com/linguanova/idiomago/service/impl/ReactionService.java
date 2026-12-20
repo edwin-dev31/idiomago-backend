@@ -1,16 +1,19 @@
 package com.linguanova.idiomago.service.impl;
 
+import com.linguanova.idiomago.persistence.entity.ReactionEntity;
 import com.linguanova.idiomago.persistence.repository.IUserRepository;
 import com.linguanova.idiomago.persistence.repository.IWordTransalationRepository;
 import com.linguanova.idiomago.persistence.repository.ReactionRepository;
 import com.linguanova.idiomago.presentation.dto.reaction.CreateReactionDTO;
 import com.linguanova.idiomago.presentation.dto.reaction.ReactionDTO;
+import com.linguanova.idiomago.util.exception.UnauthorizedException;
 import com.linguanova.idiomago.util.mapper.interfaces.reaction.IReactionMapper;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -46,12 +49,16 @@ public class ReactionService {
                 .collect(Collectors.toList());
     }
 
-    public boolean delete(Long id) {
-        if (reactionRepository.existsById(id)) {
-            reactionRepository.deleteById(id);
-            return true;
+    public boolean delete(Long id, Long currentUserId) {
+        Optional<ReactionEntity> optionalReaction = reactionRepository.findById(id);
+        if (optionalReaction.isEmpty()) {
+            return false;
         }
-        return false;
+        ReactionEntity reaction = optionalReaction.get();
+        if (reaction.getUser() == null || !reaction.getUser().getId().equals(currentUserId)) {
+            throw new UnauthorizedException("You are not authorized to delete this reaction.");
+        }
+        reactionRepository.delete(reaction);
+        return true;
     }
-
 }

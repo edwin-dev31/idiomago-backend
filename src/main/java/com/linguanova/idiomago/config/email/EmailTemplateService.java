@@ -1,14 +1,20 @@
 package com.linguanova.idiomago.config.email;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-
-import static com.linguanova.idiomago.util.AppRoutes.VERIFY_EMAIL_ENDPOINT;
 
 @Service
 public class EmailTemplateService {
 
+    private final String backendBaseUrl;
+
+    public EmailTemplateService(
+            @Value("${app.backend.base-url:http://localhost:1731/idiomago}") String backendBaseUrl) {
+        this.backendBaseUrl = backendBaseUrl;
+    }
+
     public String buildVerificationEmail(String userName, String token) {
-		String url = VERIFY_EMAIL_ENDPOINT + token;
+        String url = backendBaseUrl + "/auth/verify-email?token=" + token;
 
         return """
             <html>

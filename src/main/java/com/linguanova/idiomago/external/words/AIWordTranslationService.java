@@ -9,21 +9,23 @@ import com.linguanova.idiomago.presentation.dto.wordTranslation.SaveSingleWordTr
 import com.linguanova.idiomago.service.impl.WordTranslationService;
 import com.linguanova.idiomago.util.Visibility;
 import com.linguanova.idiomago.util.exception.ResourceNotFoundException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
 public class AIWordTranslationService {
 
     private final OpenAIService openAIService;
+    private final UnsplashService unsplashService;
     private final IUserRepository userRepository;
     private final WordTranslationService wordTranslationService;
 
-    @Autowired
-    public AIWordTranslationService(OpenAIService openAIService,
-                                    IUserRepository userRepository,
-                                    WordTranslationService wordTranslationService) {
+    public AIWordTranslationService(
+            OpenAIService openAIService,
+            UnsplashService unsplashService,
+            IUserRepository userRepository,
+            WordTranslationService wordTranslationService) {
         this.openAIService = openAIService;
+        this.unsplashService = unsplashService;
         this.userRepository = userRepository;
         this.wordTranslationService = wordTranslationService;
     }
@@ -34,23 +36,23 @@ public class AIWordTranslationService {
     }
 
     public WordTranslationEntity saveMultipleWordsIA(SaveMultipleWordTranslationDTO dto) {
-
         UserEntity user = getOrThrowUser(dto.getUserId());
         IAResponse response = openAIService.getWordExplanation(dto.getWord(), dto.getLanguageCode());
-        String imageUrl = UnsplashService.getImageUrlForWord(dto.getWord());
+        String imageUrl = unsplashService.getImageUrlForWord(dto.getWord());
 
         return wordTranslationService.saveTranslationFull(
-                user,  dto.getWord(), response.getWord(), response.getExample(), response.getDescription(),
+                user, dto.getWord(), response.getWord(), response.getExample(), response.getDescription(),
                 dto.getLanguageCode(), dto.getCategoryId(), imageUrl, Visibility.PUBLIC);
     }
 
     public WordTranslationEntity saveSingleWords(SaveSingleWordTranslationDTO dto) {
         UserEntity user = getOrThrowUser(dto.getUser());
-        String imageUrl = UnsplashService.getImageUrlForWord(dto.getWord());
+        String imageUrl = unsplashService.getImageUrlForWord(dto.getWord());
+        Visibility visibility = dto.getVisibility() != null ? dto.getVisibility() : Visibility.PUBLIC;
 
         return wordTranslationService.saveTranslationFull(
                 user, dto.getWord(), dto.getWord(), dto.getExample(), dto.getDescription(),
-                dto.getLanguageCode(), dto.getCategoryId(), imageUrl, dto.getVisibility()
+                dto.getLanguageCode(), dto.getCategoryId(), imageUrl, visibility
         );
     }
 }

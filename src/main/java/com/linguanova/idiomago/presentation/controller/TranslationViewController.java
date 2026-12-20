@@ -1,5 +1,6 @@
 package com.linguanova.idiomago.presentation.controller;
 
+import com.linguanova.idiomago.config.security.AuthenticatedUserService;
 import com.linguanova.idiomago.persistence.view.TranslationView;
 import com.linguanova.idiomago.presentation.dto.wordTranslation.CreateMultipleWordTranslationDTO;
 import com.linguanova.idiomago.presentation.dto.wordTranslation.SaveMultipleWordTranslationDTO;
@@ -17,34 +18,38 @@ import java.util.Map;
 public class TranslationViewController {
 
 	private final ITranslationViewService translationViewService;
+	private final AuthenticatedUserService authenticatedUserService;
 
-	public TranslationViewController(ITranslationViewService translationViewService) {
+	public TranslationViewController(
+			ITranslationViewService translationViewService,
+			AuthenticatedUserService authenticatedUserService) {
 		this.translationViewService = translationViewService;
-    }
+		this.authenticatedUserService = authenticatedUserService;
+	}
 
 	@GetMapping()
-	public ResponseEntity<List<TranslationView>> findAll(){
-		return (ResponseEntity.ok(translationViewService.findAll()));
+	public ResponseEntity<List<TranslationView>> findAll() {
+		return ResponseEntity.ok(translationViewService.findAll());
 	}
 
 	@GetMapping("/favorite")
-	public ResponseEntity<List<TranslationView>> findToFavorite(){
-		return (ResponseEntity.ok(translationViewService.findToFavorite()));
+	public ResponseEntity<List<TranslationView>> findToFavorite() {
+		return ResponseEntity.ok(translationViewService.findToFavorite());
 	}
 
 	@GetMapping("/my-words/{userId}")
-	public ResponseEntity<List<TranslationView>> myWords(
-			@PathVariable Long userId
-	) {
+	public ResponseEntity<List<TranslationView>> myWords(@PathVariable Long userId) {
+		authenticatedUserService.requireSameUser(userId);
 		return ResponseEntity.ok(translationViewService.findByUser(userId));
 	}
 
 	@PostMapping("/save/word/multiple")
 	public ResponseEntity<Object> saveMultipleWords(@RequestBody CreateMultipleWordTranslationDTO dto) {
+		Long currentUserId = authenticatedUserService.getCurrentUserId();
 		List<TranslationView> results = dto.getLanguageCodes().stream()
 				.map(code -> {
 					SaveMultipleWordTranslationDTO singleDTO = new SaveMultipleWordTranslationDTO(
-							dto.getUserId(), dto.getWord(), code, dto.getCategoryId()
+							currentUserId, dto.getWord(), code, dto.getCategoryId()
 					);
 					return translationViewService.saveMultipleWords(singleDTO);
 				})
@@ -57,9 +62,9 @@ public class TranslationViewController {
 		return ResponseEntity.ok(results);
 	}
 
-
 	@PostMapping("/save/word/single")
 	public ResponseEntity<Object> saveSingleWords(@RequestBody SaveSingleWordTranslationDTO newTranslation) {
+		newTranslation.setUser(authenticatedUserService.getCurrentUserId());
 		List<TranslationView> result = translationViewService.saveSingleWords(newTranslation);
 		if (result == null) {
 			return ResponseEntity.status(HttpStatus.NOT_FOUND).body("No translations found.");
@@ -97,13 +102,13 @@ public class TranslationViewController {
 		return ResponseEntity.ok(translationViewService.searchByPartialExample(partial));
 	}
 
-    @GetMapping("/search/word/{partial}")
+	@GetMapping("/search/word/{partial}")
 	public ResponseEntity<List<TranslationView>> searchByPartialWord(@PathVariable String partial) {
 		return ResponseEntity.ok(translationViewService.searchByPartialWord(partial));
 	}
 
 	@PostMapping("/images/import")
-	public ResponseEntity<String> importImages(){
+	public ResponseEntity<String> importImages() {
 		translationViewService.importImages();
 		return ResponseEntity.ok("Images imported successfully");
 	}
@@ -111,6 +116,6 @@ public class TranslationViewController {
 	@PostMapping("/images/change/{wordTranslationId}")
 	public ResponseEntity<Map<String, String>> changeImages(@PathVariable Long wordTranslationId) {
 		String newUrl = translationViewService.changeImages(wordTranslationId);
-		return ResponseEntity.ok(Map.of("message", newUrl));
+		return ResponseEntity.ok(Map.of("message", newUrl != null ? newUrl : ""));
 	}
 }

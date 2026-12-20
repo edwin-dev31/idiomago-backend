@@ -12,6 +12,7 @@ import com.linguanova.idiomago.util.exception.ResourceNotFoundException;
 import com.linguanova.idiomago.util.mapper.impl.user.UpdateUserMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -21,8 +22,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 import java.util.Optional;
-
-import static com.linguanova.idiomago.util.AppRoutes.FRONTEND_BASE_URL;
 
 @RestController
 @RequestMapping("/auth")
@@ -34,17 +33,21 @@ public class AuthController {
 	private final IUserService userService;
 	private final EmailVerificationService emailVerificationService;
 	private final UpdateUserMapper updateUserMapper;
+	private final String frontendBaseUrl;
 
     private static final String MESSAGE_KEY = "message";
 	public AuthController(AuthenticationManager authManager, JwtUtil jwtUtil,
                           UserDetailsService userDetailsService, IUserService userService,
-                          EmailVerificationService emailVerificationService, PasswordEncoder passwordEncoder, UpdateUserMapper updateUserMapper) {
+                          EmailVerificationService emailVerificationService, PasswordEncoder passwordEncoder,
+                          UpdateUserMapper updateUserMapper,
+                          @Value("${app.frontend.base-url:http://localhost:5173}") String frontendBaseUrl) {
 		this.authManager = authManager;
 		this.jwtUtil = jwtUtil;
 		this.userDetailsService = userDetailsService;
         this.userService = userService;
         this.emailVerificationService = emailVerificationService;
         this.updateUserMapper = updateUserMapper;
+        this.frontendBaseUrl = frontendBaseUrl;
     }
 
 	@PostMapping("/login")
@@ -100,12 +103,11 @@ public class AuthController {
 	public ResponseEntity<Map<String, String>> logout(HttpServletResponse response) {
 		return ResponseEntity.ok(Map.of(MESSAGE_KEY, "Sesión cerrada"));
 	}
-
 	@GetMapping("/verify-email")
 	public ResponseEntity<Map<String, String>> verifyEmail(@RequestParam String token) {
         final String MESSAGE_KEY_LOCATION = "Location";
         if (!jwtUtil.validateToken(token)) {
-            return ResponseEntity.status(302).header(MESSAGE_KEY_LOCATION, FRONTEND_BASE_URL + "/email-verification?status=invalid").build();
+            return ResponseEntity.status(302).header(MESSAGE_KEY_LOCATION, frontendBaseUrl + "/email-verification?status=invalid").build();
 		}
 
 		String email = jwtUtil.extractEmail(token);
@@ -113,13 +115,13 @@ public class AuthController {
 				.orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + email));
 
 		if (Boolean.TRUE.equals(user.getVerified())) {
-			return ResponseEntity.status(302).header(MESSAGE_KEY_LOCATION, FRONTEND_BASE_URL + "/email-verification?status=already").build();
+			return ResponseEntity.status(302).header(MESSAGE_KEY_LOCATION, frontendBaseUrl + "/email-verification?status=already").build();
 		}
 
 		user.setVerified(true);
 		userService.update(user.getId(), updateUserMapper.mapTo(user));
 
-		return ResponseEntity.status(302).header(MESSAGE_KEY_LOCATION, FRONTEND_BASE_URL + "/email-verification?status=success").build();
+		return ResponseEntity.status(302).header(MESSAGE_KEY_LOCATION, frontendBaseUrl + "/email-verification?status=success").build();
 	}
 }
 

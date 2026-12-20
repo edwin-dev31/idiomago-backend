@@ -1,14 +1,17 @@
 package com.linguanova.idiomago.service.impl;
 
+import com.linguanova.idiomago.config.security.AuthenticatedUserService;
 import com.linguanova.idiomago.external.images.UnsplashService;
 import com.linguanova.idiomago.external.words.AIWordTranslationService;
 import com.linguanova.idiomago.persistence.entity.WordTranslationEntity;
-import com.linguanova.idiomago.persistence.repository.*;
+import com.linguanova.idiomago.persistence.repository.ITranslationView;
+import com.linguanova.idiomago.persistence.repository.IWordTransalationRepository;
 import com.linguanova.idiomago.persistence.view.TranslationView;
 import com.linguanova.idiomago.presentation.dto.wordTranslation.SaveMultipleWordTranslationDTO;
 import com.linguanova.idiomago.presentation.dto.wordTranslation.SaveSingleWordTranslationDTO;
 import com.linguanova.idiomago.service.interfaces.ITranslationViewService;
 import com.linguanova.idiomago.util.Visibility;
+import com.linguanova.idiomago.util.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -19,53 +22,67 @@ import java.util.Optional;
 public class TranslationViewService implements ITranslationViewService {
 
 	private final ITranslationView repository;
-	private final IWordTransalationRepository iWordTransalationRepository;
+	private final IWordTransalationRepository wordTranslationRepository;
 	private final AIWordTranslationService aiWordTranslationService;
 	private final UnsplashService unsplashService;
+	private final AuthenticatedUserService authenticatedUserService;
 
-	public TranslationViewService(ITranslationView translationViewRepository,
-                                  IWordTransalationRepository iWordTransalationRepository, AIWordTranslationService aiWordTranslationService, UnsplashService unsplashService) {
+	public TranslationViewService(
+			ITranslationView translationViewRepository,
+			IWordTransalationRepository wordTranslationRepository,
+			AIWordTranslationService aiWordTranslationService,
+			UnsplashService unsplashService,
+			AuthenticatedUserService authenticatedUserService) {
 		this.repository = translationViewRepository;
-		this.iWordTransalationRepository = iWordTransalationRepository;
-        this.aiWordTranslationService = aiWordTranslationService;
-        this.unsplashService = unsplashService;
-    }
+		this.wordTranslationRepository = wordTranslationRepository;
+		this.aiWordTranslationService = aiWordTranslationService;
+		this.unsplashService = unsplashService;
+		this.authenticatedUserService = authenticatedUserService;
+	}
 
 	@Override
 	public List<TranslationView> findAll() {
-		return repository.findAll().stream()
-				.filter(e -> e.getVisibility() == Visibility.PUBLIC)
-				.toList();
+		return repository.findByVisibility(Visibility.PUBLIC);
 	}
 
 	@Override
 	public List<TranslationView> findToFavorite() {
-		return repository.findAll();
+		return authenticatedUserService.getCurrentUserOptional()
+				.map(user -> repository.findByVisibilityOrUserId(Visibility.PUBLIC, user.getId()))
+				.orElseGet(() -> repository.findByVisibility(Visibility.PUBLIC));
 	}
 
 	@Override
 	public List<TranslationView> saveMultipleWords(SaveMultipleWordTranslationDTO newMultipleTranslation) {
 		List<TranslationView> results = searchAllViews(newMultipleTranslation.getWord(), newMultipleTranslation.getLanguageCode());
-		if (!results.isEmpty()) return results;
+		if (!results.isEmpty()) {
+			return results;
+		}
 
-		SaveMultipleWordTranslationDTO multiple =
-			new SaveMultipleWordTranslationDTO(newMultipleTranslation.getUserId(), newMultipleTranslation.getWord(),
-					newMultipleTranslation.getLanguageCode(), newMultipleTranslation.getCategoryId());
-		WordTranslationEntity saved = aiWordTranslationService.saveMultipleWordsIA(multiple);
+		SaveMultipleWordTranslationDTO multiple = new SaveMultipleWordTranslationDTO(
+				newMultipleTranslation.getUserId(),
+				newMultipleTranslation.getWord(),
+				newMultipleTranslation.getLanguageCode(),
+				newMultipleTranslation.getCategoryId()
+		);
+		aiWordTranslationService.saveMultipleWordsIA(multiple);
 
 		return searchAllViews(newMultipleTranslation.getWord(), newMultipleTranslation.getLanguageCode());
 	}
 
 	@Override
-	public List<TranslationView> saveSingleWords(SaveSingleWordTranslationDTO newTranslation){
+	public List<TranslationView> saveSingleWords(SaveSingleWordTranslationDTO newTranslation) {
 		aiWordTranslationService.saveSingleWords(newTranslation);
-
 		return searchAllViews(newTranslation.getWord(), newTranslation.getLanguageCode());
-	};
+	}
 
 	@Override
 	public List<TranslationView> searchAllViews(String query, String languageCode) {
-		List<TranslationView> matches = getAllByWord(query);
+		Long currentUserId = authenticatedUserService.getCurrentUserOptional()
+				.map(u -> u.getId())
+				.orElse(null);
+
+		List<TranslationView> matches = repository.findByTranslatedWordIgnoreCaseOrderByLanguageCode(query);
 
 		if (matches.isEmpty()) {
 			matches = repository.findByOriginalWordIgnoreCaseOrderByLanguageCode(query);
@@ -76,85 +93,89 @@ public class TranslationViewService implements ITranslationViewService {
 		}
 
 		Long wordId = matches.get(0).getWordId();
-		return repository.findByWordIdAndLanguageCode(wordId, languageCode);
+		return repository.findByWordIdAndLanguageCode(wordId, languageCode).stream()
+				.filter(tv -> tv.getVisibility() == Visibility.PUBLIC
+						|| (currentUserId != null && currentUserId.equals(tv.getUserId())))
+				.toList();
 	}
 
 	@Override
 	public List<TranslationView> getAllByWord(String word) {
-		return repository.findByTranslatedWordIgnoreCaseOrderByLanguageCode(word);
+		return repository.findByTranslatedWordIgnoreCaseAndVisibilityOrderByLanguageCode(word, Visibility.PUBLIC);
 	}
 
 	@Override
 	public List<TranslationView> getAllByLanguage(String languageCode) {
-		return repository.findByLanguageCodeOrderByOriginalWord(languageCode);
+		return repository.findByLanguageCodeAndVisibilityOrderByOriginalWord(languageCode, Visibility.PUBLIC);
 	}
 
 	@Override
 	public List<TranslationView> searchByLang(String lang) {
-		return repository.findByLanguageCodeIgnoreCase(lang);
+		return repository.findByLanguageCodeIgnoreCaseAndVisibility(lang, Visibility.PUBLIC);
 	}
 
 	@Override
 	public List<TranslationView> searchByCategory(long categoryId) {
-		return repository.findByCategoryId(categoryId);
+		return repository.findByCategoryIdAndVisibility(categoryId, Visibility.PUBLIC);
 	}
 
 	@Override
 	public List<TranslationView> searchByDescription(String partial) {
-		return repository.findByTranslatedDescriptionContainingIgnoreCase(partial);
+		return repository.findByTranslatedDescriptionContainingIgnoreCaseAndVisibility(partial, Visibility.PUBLIC);
 	}
 
 	@Override
 	public List<TranslationView> searchByPartialExample(String partial) {
-		return repository.findByTranslatedExampleContainingIgnoreCase(partial);
+		return repository.findByTranslatedExampleContainingIgnoreCaseAndVisibility(partial, Visibility.PUBLIC);
 	}
 
 	@Override
 	public List<TranslationView> searchByPartialWord(String partial) {
-		return repository.findByTranslatedWordContainingIgnoreCase(partial);
+		return repository.findByTranslatedWordContainingIgnoreCaseAndVisibility(partial, Visibility.PUBLIC);
 	}
 
 	private String searchImage(String word) {
-		return UnsplashService.getImageUrlForWord(word);
+		return unsplashService.getImageUrlForWord(word);
 	}
 
 	@Override
 	public void importImages() {
 		List<TranslationView> translations = repository.findAll();
-		List<WordTranslationEntity> temTranslation = new ArrayList<>();
+		List<WordTranslationEntity> updatedList = new ArrayList<>();
 
 		for (TranslationView item : translations) {
 			if (item.getImageUrl() == null || item.getImageUrl().isBlank()) {
 				Long wordTranslationId = item.getWordTranslationId();
-				Optional<WordTranslationEntity> temWord = iWordTransalationRepository.findById(wordTranslationId);
+				Optional<WordTranslationEntity> temWord = wordTranslationRepository.findById(wordTranslationId);
 
 				temWord.ifPresent(wordTranslation -> {
 					String word = wordTranslation.getWord().getName();
 					String generatedUrl = searchImage(word);
 					wordTranslation.setImageUrl(generatedUrl);
-					temTranslation.add(wordTranslation);
+					updatedList.add(wordTranslation);
 				});
 			}
 		}
 
-		iWordTransalationRepository.saveAll(temTranslation);
+		wordTranslationRepository.saveAll(updatedList);
 	}
 
 	@Override
 	public String changeImages(Long wordTranslationId) {
-		Optional<WordTranslationEntity> temWord = iWordTransalationRepository.findById(wordTranslationId);
+		WordTranslationEntity wordTranslation = wordTranslationRepository.findById(wordTranslationId)
+				.orElseThrow(() -> new ResourceNotFoundException("Translation not found with id: " + wordTranslationId));
 
-		if (temWord.isPresent()) {
-			WordTranslationEntity wordTranslation = temWord.get();
-			String word = wordTranslation.getWord().getName();
-			String generatedUrl = searchImage(word);
-
-			wordTranslation.setImageUrl(generatedUrl);
-			iWordTransalationRepository.save(wordTranslation);
-
-			return generatedUrl;
+		if (wordTranslation.getUser() != null) {
+			authenticatedUserService.requireSameUser(wordTranslation.getUser().getId());
 		}
-		return null;
+
+		String word = wordTranslation.getWord().getName();
+		String generatedUrl = searchImage(word);
+
+		wordTranslation.setImageUrl(generatedUrl);
+		wordTranslationRepository.save(wordTranslation);
+
+		return generatedUrl;
 	}
 
 	@Override

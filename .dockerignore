@@ -1,0 +1,24 @@
+# Build output
+target/
+app/
+
+# VCS & IDE
+.git/
+.gitignore
+.gitattributes
+.idea/
+*.iml
+
+# Local secrets & env files (NEVER include in Docker context)
+.env
+.env.*
+
+# Docs & non-build files
+README.md
+LICENSE
+Procfile
+docker-compose.yml
+docker-compose.*.yml
+.mvn/
+mvnw
+mvnw.cmd

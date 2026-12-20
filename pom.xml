@@ -8,10 +8,10 @@
 		<version>3.4.4</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
-	<groupId>com.linguanova </groupId>
-	<artifactId>IdiomaGo </artifactId>
+	<groupId>com.linguanova</groupId>
+	<artifactId>IdiomaGo</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>IdiomaGo </name>
+	<name>IdiomaGo</name>
 	<description>Demo project for Spring Boot</description>
 	<url/>
 	<licenses>
@@ -153,7 +153,7 @@
 						<path>
 							<groupId>org.mapstruct</groupId>
 							<artifactId>mapstruct-processor</artifactId>
-							<version>1.5.5.Final</version>
+							<version>1.6.3</version>
 						</path>
 						<path>
 							<groupId>org.projectlombok</groupId>
