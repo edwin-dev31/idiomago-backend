@@ -42,6 +42,9 @@ public class UserEntity {
 	private String imageUrl;
 	private String imagePublicId;
 
+	@Column(name = "daily_goal", nullable = false)
+	private Integer dailyGoal = 15;
+
 	@Column(nullable = false)
 	private LocalDateTime createdAt = LocalDateTime.now();
 
