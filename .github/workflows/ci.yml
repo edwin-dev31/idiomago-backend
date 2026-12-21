@@ -1,0 +1,228 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: "25"
+
+jobs:
+  compile:
+    name: Build & Compile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Compile main and test sources
+        run: mvn -B clean test-compile
+
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Detect and run unit tests
+        run: |
+          UNIT_TESTS=$(find src/test/java -type f -name "*Test.java" ! -name "*IntegrationTest.java" ! -name "*IT.java" ! -name "*ApplicationTests.java")
+          if [ -z "$UNIT_TESTS" ]; then
+            echo "No unit tests found — skipping."
+            exit 0
+          fi
+          mvn -B test -Dtest="!*ApplicationTests,!*IT,!*IntegrationTest" -DfailIfNoTests=false
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-unit-test-reports
+          path: target/surefire-reports/
+          if-no-files-found: ignore
+
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Detect and run integration tests
+        run: |
+          INT_TESTS=$(find src/test/java -type f \( -name "*ApplicationTests.java" -o -name "*IT.java" -o -name "*IntegrationTest.java" \))
+          if [ -z "$INT_TESTS" ]; then
+            echo "No integration tests found — skipping."
+            exit 0
+          fi
+          mvn -B test -Dtest="*ApplicationTests,*IT,*IntegrationTest" -DfailIfNoTests=false
+
+      - name: Upload integration test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-integration-test-reports
+          path: target/surefire-reports/
+          if-no-files-found: ignore
+
+  security-scan:
+    name: Security & Dependency Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Trivy vulnerability & misconfiguration scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL,HIGH
+          exit-code: "0"
+          format: table
+
+  docker-build:
+    name: Docker Image Build Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  smoke-test-endpoints:
+    name: Smoke Test Public Endpoints
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: idiomago_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Package application JAR
+        run: mvn -B package -DskipTests
+
+      - name: Start app and verify public & protected endpoints
+        env:
+          DATASOURCE_URL: jdbc:postgresql://localhost:5432/idiomago_ci
+          DATASOURCE_USERNAME: postgres
+          DATASOURCE_PASSWORD: postgres
+          SPRING_PROFILES_ACTIVE: prod
+          SPRING_FLYWAY_ENABLED: "true"
+          SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+          JWT_SECRET: ci-smoke-test-jwt-secret-key-at-least-32-bytes-long
+          OPENAI_API_KEY: ci-dummy-openai-key
+          UNSPLASH_ACCESS_KEY: ci-dummy-unsplash-key
+          MAIL_USERNAME: ci@idiomago.local
+          MAIL_PASSWORD: ci-dummy-mail-password
+          CLOUDINARY_CLOUD_NAME: ci-cloud
+          CLOUDINARY_API_KEY: ci-key
+          CLOUDINARY_API_SECRET: ci-secret
+          GITHUB_CLIENT_ID: ci-gh-id
+          GITHUB_CLIENT_SECRET: ci-gh-secret
+          GOOGLE_CLIENT_ID: ci-google-id
+          GOOGLE_CLIENT_SECRET: ci-google-secret
+          FACEBOOK_CLIENT_ID: ci-fb-id
+          FACEBOOK_CLIENT_SECRET: ci-fb-secret
+          BACKEND_BASE_URL: http://localhost:1731/idiomago
+          FRONTEND_BASE_URL: http://localhost:5173
+        run: |
+          java -jar target/IdiomaGo-0.0.1-SNAPSHOT.jar > app.log 2>&1 &
+          APP_PID=$!
+          trap 'kill $APP_PID 2>/dev/null || true' EXIT
+
+          echo "Waiting for /idiomago/health..."
+          for i in $(seq 1 45); do
+            STATUS=$(curl -s -o /tmp/health.json -w "%{http_code}" http://localhost:1731/idiomago/health || true)
+            if [ "$STATUS" = "200" ]; then
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$STATUS" != "200" ]; then
+            echo "App failed to start. Logs:"
+            tail -n 100 app.log
+            exit 1
+          fi
+
+          echo "GET /idiomago/health -> $STATUS ($(cat /tmp/health.json))"
+          grep -q '"status":"UP"' /tmp/health.json
+
+          VERIFY_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:1731/idiomago/auth/verify-email?token=invalid")
+          echo "GET /idiomago/auth/verify-email?token=invalid -> $VERIFY_STATUS"
+          [ "$VERIFY_STATUS" = "302" ]
+
+          LOGIN_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:1731/idiomago/auth/login \
+            -H "Content-Type: application/json" \
+            -d '{"email":"nonexistent@ci.local","password":"wrong"}')
+          echo "POST /idiomago/auth/login (unknown user) -> $LOGIN_STATUS"
+          [ "$LOGIN_STATUS" = "404" ]
+
+          PROTECTED_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:1731/idiomago/api/translator/translate \
+            -H "Content-Type: application/json" \
+            -d '{"text":"hello","sourceLang":"en","targetLang":"es"}')
+          echo "POST /idiomago/api/translator/translate (no JWT) -> $PROTECTED_STATUS"
+          [ "$PROTECTED_STATUS" = "401" ]
+
+          echo "All public and security smoke checks passed!"

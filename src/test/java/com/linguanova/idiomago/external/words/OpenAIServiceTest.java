@@ -2,53 +2,48 @@ package com.linguanova.idiomago.external.words;
 
 import com.linguanova.idiomago.presentation.dto.translator.RefineTranslationResponseDTO;
 import com.linguanova.idiomago.presentation.dto.translator.TranslateResponseDTO;
-import org.json.JSONArray;
-import org.json.JSONObject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.prompt.ChatOptions;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class OpenAIServiceTest {
 
-    @Mock
-    private RestTemplate restTemplate;
+    @Mock(answer = Answers.RETURNS_DEEP_STUBS)
+    private ChatClient chatClient;
 
     private OpenAIService openAIService;
 
     @BeforeEach
     void setUp() {
-        openAIService = new OpenAIService("test-api-key", "gpt-4.1-mini", restTemplate);
+        openAIService = new OpenAIService(chatClient, JsonMapper.builder().build(), "gpt-4.1-nano", "gpt-4.1-mini");
     }
 
     @Test
-    void refineContextualTranslation_returnsNaturalTranslationAndContextualIdioms() throws Exception {
-        JSONObject modelPayload = new JSONObject()
-                .put("refinedTranslation", "Se le escapó el secreto de la fiesta sin querer.")
-                .put("idioms", new JSONArray().put(
-                        new JSONObject()
-                                .put("expression", "let the cat out of the bag")
-                                .put("meaning", "revelar un secreto sin querer")))
-                .put("nuanceNote", "Se usa en sentido figurado para hablar de un secreto.");
+    void refineContextualTranslation_returnsNaturalTranslationAndContextualIdioms() {
+        String payload = """
+                {
+                  "refinedTranslation": "Se le escapó el secreto de la fiesta sin querer.",
+                  "idioms": [
+                    { "expression": "let the cat out of the bag", "meaning": "revelar un secreto sin querer" }
+                  ],
+                  "nuanceNote": "Se usa en sentido figurado para hablar de un secreto."
+                }
+                """;
 
-        JSONObject openAiResponse = new JSONObject()
-                .put("choices", new JSONArray().put(
-                        new JSONObject().put("message", new JSONObject().put("content", modelPayload.toString()))));
-
-        when(restTemplate.exchange(anyString(), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
-                .thenReturn(new ResponseEntity<>(openAiResponse.toString(), HttpStatus.OK));
+        when(chatClient.prompt().system(anyString()).user(anyString()).options(any(ChatOptions.Builder.class)).call().content())
+                .thenReturn(payload);
 
         RefineTranslationResponseDTO result = openAIService.refineContextualTranslation(
                 "He accidentally let the cat out of the bag about the party.",
@@ -65,18 +60,17 @@ class OpenAIServiceTest {
     }
 
     @Test
-    void refineContextualTranslation_keepsLiteralContextWithNoFalseIdioms() throws Exception {
-        JSONObject modelPayload = new JSONObject()
-                .put("refinedTranslation", "La veterinaria sacó al gato de la bolsa.")
-                .put("idioms", new JSONArray())
-                .put("nuanceNote", "");
+    void refineContextualTranslation_keepsLiteralContextWithNoFalseIdioms() {
+        String payload = """
+                {
+                  "refinedTranslation": "La veterinaria sacó al gato de la bolsa.",
+                  "idioms": [],
+                  "nuanceNote": ""
+                }
+                """;
 
-        JSONObject openAiResponse = new JSONObject()
-                .put("choices", new JSONArray().put(
-                        new JSONObject().put("message", new JSONObject().put("content", modelPayload.toString()))));
-
-        when(restTemplate.exchange(anyString(), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
-                .thenReturn(new ResponseEntity<>(openAiResponse.toString(), HttpStatus.OK));
+        when(chatClient.prompt().system(anyString()).user(anyString()).options(any(ChatOptions.Builder.class)).call().content())
+                .thenReturn(payload);
 
         RefineTranslationResponseDTO result = openAIService.refineContextualTranslation(
                 "The vet let the cat out of the bag.",
@@ -92,7 +86,7 @@ class OpenAIServiceTest {
 
     @Test
     void refineContextualTranslation_throwsCleanExceptionOnProviderFailure() {
-        when(restTemplate.exchange(anyString(), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
+        when(chatClient.prompt().system(anyString()).user(anyString()).options(any(ChatOptions.Builder.class)).call().content())
                 .thenThrow(new RuntimeException("Upstream timeout"));
 
         IllegalStateException ex = assertThrows(
@@ -104,17 +98,16 @@ class OpenAIServiceTest {
     }
 
     @Test
-    void translateBase_translatesAndDetectsLanguage() throws Exception {
-        JSONObject modelPayload = new JSONObject()
-                .put("translatedText", "Es pan comido.")
-                .put("detectedSourceLang", "en-US");
+    void translateBase_translatesAndDetectsLanguage() {
+        String payload = """
+                {
+                  "translatedText": "Es pan comido.",
+                  "detectedSourceLang": "en-US"
+                }
+                """;
 
-        JSONObject openAiResponse = new JSONObject()
-                .put("choices", new JSONArray().put(
-                        new JSONObject().put("message", new JSONObject().put("content", modelPayload.toString()))));
-
-        when(restTemplate.exchange(anyString(), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
-                .thenReturn(new ResponseEntity<>(openAiResponse.toString(), HttpStatus.OK));
+        when(chatClient.prompt().system(anyString()).user(anyString()).options(any(ChatOptions.Builder.class)).call().content())
+                .thenReturn(payload);
 
         TranslateResponseDTO result = openAIService.translateBase("It's a piece of cake.", "auto", "es");
 
@@ -131,12 +124,12 @@ class OpenAIServiceTest {
         assertEquals("es", same.detectedSourceLang());
         assertEquals("", blank.translatedText());
         assertEquals("es", blank.detectedSourceLang());
-        verifyNoInteractions(restTemplate);
+        verifyNoInteractions(chatClient);
     }
 
     @Test
     void translateBase_throwsCleanExceptionOnProviderFailure() {
-        when(restTemplate.exchange(anyString(), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
+        when(chatClient.prompt().system(anyString()).user(anyString()).options(any(ChatOptions.Builder.class)).call().content())
                 .thenThrow(new RuntimeException("Connection error"));
 
         IllegalStateException ex = assertThrows(
@@ -148,18 +141,17 @@ class OpenAIServiceTest {
     }
 
     @Test
-    void getWordExplanation_parsesStructuredResponse() throws Exception {
-        JSONObject modelPayload = new JSONObject()
-                .put("translation", "perro")
-                .put("example", "The dog is friendly.")
-                .put("description", "A domesticated canine.");
+    void getWordExplanation_parsesStructuredResponse() {
+        String payload = """
+                {
+                  "translation": "perro",
+                  "example": "The dog is friendly.",
+                  "description": "A domesticated canine."
+                }
+                """;
 
-        JSONObject openAiResponse = new JSONObject()
-                .put("choices", new JSONArray().put(
-                        new JSONObject().put("message", new JSONObject().put("content", modelPayload.toString()))));
-
-        when(restTemplate.exchange(anyString(), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
-                .thenReturn(new ResponseEntity<>(openAiResponse.toString(), HttpStatus.OK));
+        when(chatClient.prompt().user(anyString()).options(any(ChatOptions.Builder.class)).call().content())
+                .thenReturn(payload);
 
         IAResponse result = openAIService.getWordExplanation("dog", "es");
 

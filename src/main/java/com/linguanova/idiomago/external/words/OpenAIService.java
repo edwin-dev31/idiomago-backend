@@ -3,51 +3,53 @@ package com.linguanova.idiomago.external.words;
 import com.linguanova.idiomago.presentation.dto.translator.RefineTranslationResponseDTO;
 import com.linguanova.idiomago.presentation.dto.translator.RefinedIdiomDTO;
 import com.linguanova.idiomago.presentation.dto.translator.TranslateResponseDTO;
-import org.json.JSONArray;
-import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.*;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
 import java.util.List;
-
-import static com.linguanova.idiomago.util.AppRoutes.OPENAI_BASE_URL;
 
 @Service
 public class OpenAIService {
 
     private static final Logger log = LoggerFactory.getLogger(OpenAIService.class);
-    private static final String DEFAULT_BASE_MODEL = "gpt-4.1-nano";
-    private static final String DEFAULT_REFINE_MODEL = "gpt-4.1-mini";
+    private static final String DEFAULT_BASE_MODEL = "gpt-5.4-nano";
+    private static final String DEFAULT_REFINE_MODEL = "gpt-5.4-mini";
 
-    private final String apiKey;
+    private final ChatClient chatClient;
+    private final JsonMapper jsonMapper;
     private final String baseModel;
     private final String refineModel;
-    private final RestTemplate restTemplate;
 
     @Autowired
     public OpenAIService(
-            @Value("${openai.api.key}") String apiKey,
-            @Value("${openai.base.model:gpt-4.1-nano}") String baseModel,
-            @Value("${openai.refine.model:gpt-4.1-mini}") String refineModel,
-            RestTemplate restTemplate) {
-        this.apiKey = apiKey;
+            ChatClient.Builder chatClientBuilder,
+            JsonMapper jsonMapper,
+            @Value("${openai.base.model:gpt-5.4-nano}") String baseModel,
+            @Value("${openai.refine.model:gpt-5.4-mini}") String refineModel) {
+        this.chatClient = chatClientBuilder.build();
+        this.jsonMapper = jsonMapper;
         this.baseModel = baseModel;
         this.refineModel = refineModel;
-        this.restTemplate = restTemplate;
     }
 
-    public OpenAIService(String apiKey, String refineModel, RestTemplate restTemplate) {
-        this(apiKey, DEFAULT_BASE_MODEL, refineModel, restTemplate);
+    OpenAIService(ChatClient chatClient, JsonMapper jsonMapper, String baseModel, String refineModel) {
+        this.chatClient = chatClient;
+        this.jsonMapper = jsonMapper;
+        this.baseModel = baseModel;
+        this.refineModel = refineModel;
     }
 
-    public OpenAIService(String apiKey, RestTemplate restTemplate) {
-        this(apiKey, DEFAULT_BASE_MODEL, DEFAULT_REFINE_MODEL, restTemplate);
+    OpenAIService(ChatClient chatClient, JsonMapper jsonMapper) {
+        this(chatClient, jsonMapper, DEFAULT_BASE_MODEL, DEFAULT_REFINE_MODEL);
     }
 
     public IAResponse getWordExplanation(String word, String language) {
@@ -65,41 +67,29 @@ public class OpenAIService {
                 """, word, language);
 
         try {
-            JSONObject message = new JSONObject()
-                    .put("role", "user")
-                    .put("content", prompt);
+            var options = OpenAiChatOptions.builder()
+                    .model(baseModel)
+                    .temperature(0.5)
+                    .responseFormat(OpenAiChatModel.ResponseFormat.builder()
+                            .type(OpenAiChatModel.ResponseFormat.Type.JSON_OBJECT)
+                            .build());
 
-            JSONObject requestBody = new JSONObject()
-                    .put("model", baseModel)
-                    .put("messages", new JSONArray().put(message))
-                    .put("response_format", new JSONObject().put("type", "json_object"))
-                    .put("temperature", 0.5);
+            String content = chatClient.prompt()
+                    .user(prompt)
+                    .options(options)
+                    .call()
+                    .content();
 
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(apiKey);
-
-            HttpEntity<String> request = new HttpEntity<>(requestBody.toString(), headers);
-            ResponseEntity<String> response = restTemplate.exchange(
-                    OPENAI_BASE_URL, HttpMethod.POST, request, String.class);
-
-            if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
-                JSONObject json = new JSONObject(response.getBody());
-                String content = json
-                        .getJSONArray("choices")
-                        .getJSONObject(0)
-                        .getJSONObject("message")
-                        .getString("content");
-
-                JSONObject parsed = new JSONObject(content);
-                return new IAResponse(
-                        parsed.optString("translation", word),
-                        parsed.optString("example", ""),
-                        parsed.optString("description", "")
-                );
+            if (content == null || content.isBlank()) {
+                throw new IllegalStateException("OpenAI returned empty content");
             }
 
-            throw new IllegalStateException("OpenAI API returned unexpected status: " + response.getStatusCode());
+            JsonNode parsed = jsonMapper.readTree(content);
+            return new IAResponse(
+                    textOrDefault(parsed, "translation", word),
+                    textOrDefault(parsed, "example", ""),
+                    textOrDefault(parsed, "description", "")
+            );
         } catch (IllegalStateException e) {
             throw e;
         } catch (Exception e) {
@@ -137,50 +127,39 @@ public class OpenAIService {
                 + "Text:\n\"\"\"\n" + cleanText + "\n\"\"\"";
 
         try {
-            JSONArray messages = new JSONArray()
-                    .put(new JSONObject().put("role", "system").put("content", systemPrompt))
-                    .put(new JSONObject().put("role", "user").put("content", userPrompt));
+            var options = OpenAiChatOptions.builder()
+                    .model(baseModel)
+                    .temperature(0.2)
+                    .responseFormat(OpenAiChatModel.ResponseFormat.builder()
+                            .type(OpenAiChatModel.ResponseFormat.Type.JSON_OBJECT)
+                            .build());
 
-            JSONObject requestBody = new JSONObject()
-                    .put("model", baseModel)
-                    .put("messages", messages)
-                    .put("response_format", new JSONObject().put("type", "json_object"))
-                    .put("temperature", 0.2);
+            String content = chatClient.prompt()
+                    .system(systemPrompt)
+                    .user(userPrompt)
+                    .options(options)
+                    .call()
+                    .content();
 
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(apiKey);
-
-            HttpEntity<String> request = new HttpEntity<>(requestBody.toString(), headers);
-            ResponseEntity<String> response = restTemplate.exchange(
-                    OPENAI_BASE_URL, HttpMethod.POST, request, String.class);
-
-            if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
-                JSONObject json = new JSONObject(response.getBody());
-                String content = json
-                        .getJSONArray("choices")
-                        .getJSONObject(0)
-                        .getJSONObject("message")
-                        .getString("content");
-
-                JSONObject parsed = new JSONObject(content);
-                String translated = parsed.optString("translatedText", "").trim();
-                if (translated.isEmpty()) {
-                    translated = cleanText;
-                }
-                String detected = parsed.optString("detectedSourceLang", "").trim().toLowerCase();
-                if (detected.isEmpty() || detected.equals("auto") || detected.equals("und")) {
-                    detected = normalizedSource.equals("auto")
-                            ? (normalizedTarget.equals("en") ? "es" : "en")
-                            : normalizedSource;
-                } else if (detected.contains("-")) {
-                    detected = detected.split("-")[0];
-                }
-
-                return new TranslateResponseDTO(translated, detected);
+            if (content == null || content.isBlank()) {
+                throw new IllegalStateException("OpenAI returned empty content");
             }
 
-            throw new IllegalStateException("OpenAI API returned unexpected status: " + response.getStatusCode());
+            JsonNode parsed = jsonMapper.readTree(content);
+            String translated = textOrDefault(parsed, "translatedText", "").trim();
+            if (translated.isEmpty()) {
+                translated = cleanText;
+            }
+            String detected = textOrDefault(parsed, "detectedSourceLang", "").trim().toLowerCase();
+            if (detected.isEmpty() || detected.equals("auto") || detected.equals("und")) {
+                detected = normalizedSource.equals("auto")
+                        ? (normalizedTarget.equals("en") ? "es" : "en")
+                        : normalizedSource;
+            } else if (detected.contains("-")) {
+                detected = detected.split("-")[0];
+            }
+
+            return new TranslateResponseDTO(translated, detected);
         } catch (IllegalStateException e) {
             throw e;
         } catch (Exception e) {
@@ -226,62 +205,54 @@ public class OpenAIService {
         }
 
         try {
-            JSONArray messages = new JSONArray()
-                    .put(new JSONObject().put("role", "system").put("content", systemPrompt))
-                    .put(new JSONObject().put("role", "user").put("content", userPrompt.toString()));
+            var options = OpenAiChatOptions.builder()
+                    .model(refineModel)
+                    .temperature(0.2)
+                    .responseFormat(OpenAiChatModel.ResponseFormat.builder()
+                            .type(OpenAiChatModel.ResponseFormat.Type.JSON_OBJECT)
+                            .build());
 
-            JSONObject requestBody = new JSONObject()
-                    .put("model", refineModel)
-                    .put("messages", messages)
-                    .put("response_format", new JSONObject().put("type", "json_object"))
-                    .put("temperature", 0.2);
+            String content = chatClient.prompt()
+                    .system(systemPrompt)
+                    .user(userPrompt.toString())
+                    .options(options)
+                    .call()
+                    .content();
 
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(apiKey);
-
-            HttpEntity<String> request = new HttpEntity<>(requestBody.toString(), headers);
-            ResponseEntity<String> response = restTemplate.exchange(
-                    OPENAI_BASE_URL, HttpMethod.POST, request, String.class);
-
-            if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
-                JSONObject json = new JSONObject(response.getBody());
-                String content = json
-                        .getJSONArray("choices")
-                        .getJSONObject(0)
-                        .getJSONObject("message")
-                        .getString("content");
-
-                JSONObject parsed = new JSONObject(content);
-                String refined = parsed.optString("refinedTranslation", "").trim();
-                if (refined.isEmpty()) {
-                    refined = (draftTranslation != null && !draftTranslation.isBlank()) ? draftTranslation : text;
-                }
-
-                List<RefinedIdiomDTO> idioms = new ArrayList<>();
-                JSONArray idiomsArr = parsed.optJSONArray("idioms");
-                if (idiomsArr != null) {
-                    for (int i = 0; i < idiomsArr.length(); i++) {
-                        JSONObject item = idiomsArr.optJSONObject(i);
-                        if (item == null) continue;
-                        String expr = item.optString("expression", "").trim();
-                        String meaning = item.optString("meaning", "").trim();
-                        if (!expr.isEmpty() && !meaning.isEmpty()) {
-                            idioms.add(new RefinedIdiomDTO(expr, meaning));
-                        }
-                    }
-                }
-
-                String nuanceNote = parsed.optString("nuanceNote", "").trim();
-                return new RefineTranslationResponseDTO(refined, idioms, nuanceNote);
+            if (content == null || content.isBlank()) {
+                throw new IllegalStateException("OpenAI returned empty content");
             }
 
-            throw new IllegalStateException("OpenAI API returned unexpected status: " + response.getStatusCode());
+            JsonNode parsed = jsonMapper.readTree(content);
+            String refined = textOrDefault(parsed, "refinedTranslation", "").trim();
+            if (refined.isEmpty()) {
+                refined = (draftTranslation != null && !draftTranslation.isBlank()) ? draftTranslation : text;
+            }
+
+            List<RefinedIdiomDTO> idioms = new ArrayList<>();
+            JsonNode idiomsNode = parsed.path("idioms");
+            if (idiomsNode.isArray()) {
+                for (JsonNode item : idiomsNode) {
+                    String expr = textOrDefault(item, "expression", "").trim();
+                    String meaning = textOrDefault(item, "meaning", "").trim();
+                    if (!expr.isEmpty() && !meaning.isEmpty()) {
+                        idioms.add(new RefinedIdiomDTO(expr, meaning));
+                    }
+                }
+            }
+
+            String nuanceNote = textOrDefault(parsed, "nuanceNote", "").trim();
+            return new RefineTranslationResponseDTO(refined, idioms, nuanceNote);
         } catch (IllegalStateException e) {
             throw e;
         } catch (Exception e) {
             log.error("Error refining contextual translation ({} -> {}): {}", sourceLang, targetLang, e.getMessage());
             throw new IllegalStateException("Failed to refine contextual translation. Please try again later.", e);
         }
+    }
+
+    private static String textOrDefault(JsonNode node, String field, String fallback) {
+        JsonNode child = node.path(field);
+        return child.isString() ? child.asString() : fallback;
     }
 }
