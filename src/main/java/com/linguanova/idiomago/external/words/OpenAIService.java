@@ -69,7 +69,6 @@ public class OpenAIService {
         try {
             var options = OpenAiChatOptions.builder()
                     .model(baseModel)
-                    .temperature(0.5)
                     .responseFormat(OpenAiChatModel.ResponseFormat.builder()
                             .type(OpenAiChatModel.ResponseFormat.Type.JSON_OBJECT)
                             .build());
@@ -129,7 +128,6 @@ public class OpenAIService {
         try {
             var options = OpenAiChatOptions.builder()
                     .model(baseModel)
-                    .temperature(0.2)
                     .responseFormat(OpenAiChatModel.ResponseFormat.builder()
                             .type(OpenAiChatModel.ResponseFormat.Type.JSON_OBJECT)
                             .build());
@@ -207,7 +205,6 @@ public class OpenAIService {
         try {
             var options = OpenAiChatOptions.builder()
                     .model(refineModel)
-                    .temperature(0.2)
                     .responseFormat(OpenAiChatModel.ResponseFormat.builder()
                             .type(OpenAiChatModel.ResponseFormat.Type.JSON_OBJECT)
                             .build());
