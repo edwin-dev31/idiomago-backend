@@ -1,15 +1,15 @@
 package com.linguanova.idiomago.external.images;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URI;
 import java.util.Random;
@@ -23,11 +23,16 @@ public class UnsplashService {
     private static final Random RANDOM = new Random(); // NOSONAR S5547: Used only to select a random image
 
     private final String accessKey;
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
+    private final JsonMapper jsonMapper;
 
-    public UnsplashService(@Value("${unsplash.access.key}") String accessKey, RestTemplate restTemplate) {
+    public UnsplashService(
+            @Value("${unsplash.access.key}") String accessKey,
+            RestClient restClient,
+            JsonMapper jsonMapper) {
         this.accessKey = accessKey;
-        this.restTemplate = restTemplate;
+        this.restClient = restClient;
+        this.jsonMapper = jsonMapper;
     }
 
     public String getImageUrlForWord(String word) {
@@ -35,7 +40,10 @@ public class UnsplashService {
 
         try {
             URI uri = buildSearchUri(word, perPage);
-            ResponseEntity<String> response = restTemplate.getForEntity(uri, String.class);
+            ResponseEntity<String> response = restClient.get()
+                    .uri(uri)
+                    .retrieve()
+                    .toEntity(String.class);
             if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
                 String imageUrl = extractRandomImageUrl(response.getBody());
                 if (imageUrl != null) {
@@ -44,7 +52,10 @@ public class UnsplashService {
             }
 
             URI fallbackUri = buildSearchUri(word, 1);
-            response = restTemplate.getForEntity(fallbackUri, String.class);
+            response = restClient.get()
+                    .uri(fallbackUri)
+                    .retrieve()
+                    .toEntity(String.class);
             if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
                 return extractRandomImageUrl(response.getBody());
             }
@@ -67,20 +78,16 @@ public class UnsplashService {
 
     private String extractRandomImageUrl(String jsonBody) {
         try {
-            JSONObject json = new JSONObject(jsonBody);
-            if (!json.has("results")) {
+            JsonNode root = jsonMapper.readTree(jsonBody);
+            JsonNode results = root.path("results");
+            if (!results.isArray() || results.isEmpty()) {
                 return null;
             }
 
-            JSONArray results = json.getJSONArray("results");
-            if (results.length() == 0) {
-                return null;
-            }
-
-            int index = RANDOM.nextInt(results.length());
-            JSONObject image = results.getJSONObject(index);
-            if (image.has("urls") && image.getJSONObject("urls").has("regular")) {
-                return image.getJSONObject("urls").getString("regular");
+            int index = RANDOM.nextInt(results.size());
+            JsonNode regular = results.get(index).path("urls").path("regular");
+            if (regular.isString() && !regular.asString().isBlank()) {
+                return regular.asString();
             }
         } catch (Exception e) {
             log.warn("Error parsing Unsplash JSON response: {}", e.getMessage());

@@ -1,5 +1,5 @@
 # Stage 1: Build & extract Spring Boot layers (multi-arch: amd64 & arm64)
-FROM maven:3.9-eclipse-temurin-17 AS builder
+FROM maven:3.9-eclipse-temurin-25 AS builder
 WORKDIR /build
 
 # Cache Maven dependencies in a separate layer
@@ -14,13 +14,13 @@ RUN mvn clean package -DskipTests -B
 RUN java -Djarmode=tools -jar target/IdiomaGo-0.0.1-SNAPSHOT.jar extract --layers --launcher --destination extracted
 
 # Stage 2: Build minimal custom JRE (multi-arch: amd64 & arm64)
-FROM amazoncorretto:17-alpine AS jre-builder
+FROM amazoncorretto:25-alpine AS jre-builder
 RUN jlink \
-    --add-modules java.base,java.logging,java.xml,java.sql,java.naming,java.desktop,java.management,java.security.jgss,java.security.sasl,java.instrument,java.net.http,jdk.crypto.ec,jdk.charsets,jdk.unsupported \
+    --add-modules java.base,java.compiler,java.logging,java.xml,java.sql,java.naming,java.desktop,java.management,java.security.jgss,java.security.sasl,java.instrument,java.net.http,jdk.crypto.ec,jdk.charsets,jdk.unsupported \
     --strip-java-debug-attributes \
     --no-man-pages \
     --no-header-files \
-    --compress=2 \
+    --compress=zip-6 \
     --output /jre
 
 # Stage 3: Minimal Alpine runtime (non-root, multi-arch: amd64 & arm64)
