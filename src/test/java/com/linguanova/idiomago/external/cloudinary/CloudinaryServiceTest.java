@@ -3,36 +3,40 @@ package com.linguanova.idiomago.external.cloudinary;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpEntity;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class CloudinaryServiceTest {
 
-    @Mock
-    private RestTemplate restTemplate;
+    @Mock(answer = Answers.RETURNS_DEEP_STUBS)
+    private RestClient restClient;
 
     private CloudinaryService cloudinaryService;
 
     @BeforeEach
     void setUp() {
         CloudinaryConfig config = new CloudinaryConfig("demo-cloud", "demo-key", "demo-secret");
-        cloudinaryService = new CloudinaryService(config, restTemplate);
+        cloudinaryService = new CloudinaryService(config, restClient);
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void upload_returnsCloudinaryResponseOnSuccess() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "file", "avatar.png", "image/png", "img-bytes".getBytes());
@@ -41,7 +45,12 @@ class CloudinaryServiceTest {
                 "secure_url", "https://res.cloudinary.com/demo/avatar.png",
                 "public_id", "avatars/abc123"
         );
-        when(restTemplate.postForEntity(contains("/demo-cloud/image/upload"), any(HttpEntity.class), eq(Map.class)))
+        when(restClient.post()
+                .uri(contains("/demo-cloud/image/upload"))
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(any(Object.class))
+                .retrieve()
+                .toEntity(any(ParameterizedTypeReference.class)))
                 .thenReturn(new ResponseEntity<>(body, HttpStatus.OK));
 
         CloudinaryResponse response = cloudinaryService.upload(file);
@@ -51,23 +60,35 @@ class CloudinaryServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void upload_throwsOnFailureStatus() {
         MockMultipartFile file = new MockMultipartFile(
                 "file", "avatar.png", "image/png", "img-bytes".getBytes());
 
-        when(restTemplate.postForEntity(contains("/demo-cloud/image/upload"), any(HttpEntity.class), eq(Map.class)))
-                .thenReturn(new ResponseEntity<>(null, HttpStatus.BAD_REQUEST));
+        when(restClient.post()
+                .uri(contains("/demo-cloud/image/upload"))
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(any(Object.class))
+                .retrieve()
+                .toEntity(any(ParameterizedTypeReference.class)))
+                .thenReturn(ResponseEntity.status(HttpStatus.BAD_REQUEST).build());
 
         assertThrows(IllegalStateException.class, () -> cloudinaryService.upload(file));
     }
 
     @Test
     void delete_postsToDestroyEndpoint() {
-        when(restTemplate.postForEntity(contains("/demo-cloud/image/destroy"), any(HttpEntity.class), eq(Map.class)))
-                .thenReturn(new ResponseEntity<>(Map.of("result", "ok"), HttpStatus.OK));
+        RestClient.ResponseSpec responseSpec = mock(RestClient.ResponseSpec.class);
+        when(responseSpec.toBodilessEntity()).thenReturn(ResponseEntity.ok().build());
+        when(restClient.post()
+                .uri(contains("/demo-cloud/image/destroy"))
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(any(Object.class))
+                .retrieve())
+                .thenReturn(responseSpec);
 
         cloudinaryService.delete("avatars/old123");
 
-        verify(restTemplate).postForEntity(contains("/demo-cloud/image/destroy"), any(HttpEntity.class), eq(Map.class));
+        verify(responseSpec).toBodilessEntity();
     }
 }
