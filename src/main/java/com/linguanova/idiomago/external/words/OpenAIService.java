@@ -21,7 +21,7 @@ import java.util.List;
 public class OpenAIService {
 
     private static final Logger log = LoggerFactory.getLogger(OpenAIService.class);
-    private static final String DEFAULT_BASE_MODEL = "gpt-5.4-nano";
+    private static final String DEFAULT_BASE_MODEL = "gpt-6-luna";
     private static final String DEFAULT_REFINE_MODEL = "gpt-5.4-mini";
 
     private final ChatClient chatClient;
@@ -33,7 +33,7 @@ public class OpenAIService {
     public OpenAIService(
             ChatClient.Builder chatClientBuilder,
             JsonMapper jsonMapper,
-            @Value("${openai.base.model:gpt-5.4-nano}") String baseModel,
+            @Value("${openai.base.model:gpt-6-luna}") String baseModel,
             @Value("${openai.refine.model:gpt-5.4-mini}") String refineModel) {
         this.chatClient = chatClientBuilder.build();
         this.jsonMapper = jsonMapper;
