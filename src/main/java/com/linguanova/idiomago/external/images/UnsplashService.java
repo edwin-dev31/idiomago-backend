@@ -73,7 +73,7 @@ public class UnsplashService {
             }
 
             JSONArray results = json.getJSONArray("results");
-            if (results.isEmpty()) {
+            if (results.length() == 0) {
                 return null;
             }
 

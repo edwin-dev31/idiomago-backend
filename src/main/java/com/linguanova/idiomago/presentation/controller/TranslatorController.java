@@ -4,6 +4,8 @@ import com.linguanova.idiomago.config.security.AuthenticatedUserService;
 import com.linguanova.idiomago.external.words.OpenAIService;
 import com.linguanova.idiomago.presentation.dto.translator.RefineTranslationRequestDTO;
 import com.linguanova.idiomago.presentation.dto.translator.RefineTranslationResponseDTO;
+import com.linguanova.idiomago.presentation.dto.translator.TranslateRequestDTO;
+import com.linguanova.idiomago.presentation.dto.translator.TranslateResponseDTO;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,6 +23,18 @@ public class TranslatorController {
     public TranslatorController(OpenAIService openAIService, AuthenticatedUserService authenticatedUserService) {
         this.openAIService = openAIService;
         this.authenticatedUserService = authenticatedUserService;
+    }
+
+    @PostMapping("/translate")
+    public ResponseEntity<TranslateResponseDTO> translateBase(
+            @Valid @RequestBody TranslateRequestDTO request) {
+        authenticatedUserService.getCurrentUserId();
+        TranslateResponseDTO response = openAIService.translateBase(
+                request.text(),
+                request.sourceLang(),
+                request.targetLang()
+        );
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/refine")

@@ -2,6 +2,7 @@ package com.linguanova.idiomago.external.words;
 
 import com.linguanova.idiomago.presentation.dto.translator.RefineTranslationResponseDTO;
 import com.linguanova.idiomago.presentation.dto.translator.RefinedIdiomDTO;
+import com.linguanova.idiomago.presentation.dto.translator.TranslateResponseDTO;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.slf4j.Logger;
@@ -21,24 +22,32 @@ import static com.linguanova.idiomago.util.AppRoutes.OPENAI_BASE_URL;
 public class OpenAIService {
 
     private static final Logger log = LoggerFactory.getLogger(OpenAIService.class);
-    private static final String MODEL = "gpt-4.1-nano";
+    private static final String DEFAULT_BASE_MODEL = "gpt-4.1-nano";
+    private static final String DEFAULT_REFINE_MODEL = "gpt-4.1-mini";
 
     private final String apiKey;
+    private final String baseModel;
     private final String refineModel;
     private final RestTemplate restTemplate;
 
     @Autowired
     public OpenAIService(
             @Value("${openai.api.key}") String apiKey,
+            @Value("${openai.base.model:gpt-4.1-nano}") String baseModel,
             @Value("${openai.refine.model:gpt-4.1-mini}") String refineModel,
             RestTemplate restTemplate) {
         this.apiKey = apiKey;
+        this.baseModel = baseModel;
         this.refineModel = refineModel;
         this.restTemplate = restTemplate;
     }
 
+    public OpenAIService(String apiKey, String refineModel, RestTemplate restTemplate) {
+        this(apiKey, DEFAULT_BASE_MODEL, refineModel, restTemplate);
+    }
+
     public OpenAIService(String apiKey, RestTemplate restTemplate) {
-        this(apiKey, "gpt-4.1-mini", restTemplate);
+        this(apiKey, DEFAULT_BASE_MODEL, DEFAULT_REFINE_MODEL, restTemplate);
     }
 
     public IAResponse getWordExplanation(String word, String language) {
@@ -61,7 +70,7 @@ public class OpenAIService {
                     .put("content", prompt);
 
             JSONObject requestBody = new JSONObject()
-                    .put("model", MODEL)
+                    .put("model", baseModel)
                     .put("messages", new JSONArray().put(message))
                     .put("response_format", new JSONObject().put("type", "json_object"))
                     .put("temperature", 0.5);
@@ -96,6 +105,87 @@ public class OpenAIService {
         } catch (Exception e) {
             log.error("Error calling OpenAI for word '{}' ({}): {}", word, language, e.getMessage());
             throw new IllegalStateException("Failed to generate AI translation. Please try again later.", e);
+        }
+    }
+
+    public TranslateResponseDTO translateBase(String text, String sourceLang, String targetLang) {
+        String cleanText = text == null ? "" : text.trim();
+        String normalizedSource = (sourceLang == null || sourceLang.isBlank()) ? "auto" : sourceLang.trim().toLowerCase();
+        String normalizedTarget = targetLang.trim().toLowerCase();
+
+        if (cleanText.isEmpty()) {
+            return new TranslateResponseDTO("", normalizedSource.equals("auto") ? normalizedTarget : normalizedSource);
+        }
+
+        if (!normalizedSource.equals("auto") && normalizedSource.equals(normalizedTarget)) {
+            return new TranslateResponseDTO(cleanText, normalizedSource);
+        }
+
+        String systemPrompt = """
+                You are a fast, accurate translator.
+                Translate the user's text naturally into the target language, preserving tone and meaning (including common idioms and phrasal verbs in context).
+                If source language is "auto", detect it and return its 2-letter ISO-639-1 code (e.g. "en", "es", "fr").
+                Return ONLY a valid JSON object with these exact keys:
+                {
+                  "translatedText": "...",
+                  "detectedSourceLang": "en"
+                }
+                """;
+
+        String userPrompt = "Source language: " + normalizedSource + "\n"
+                + "Target language: " + normalizedTarget + "\n"
+                + "Text:\n\"\"\"\n" + cleanText + "\n\"\"\"";
+
+        try {
+            JSONArray messages = new JSONArray()
+                    .put(new JSONObject().put("role", "system").put("content", systemPrompt))
+                    .put(new JSONObject().put("role", "user").put("content", userPrompt));
+
+            JSONObject requestBody = new JSONObject()
+                    .put("model", baseModel)
+                    .put("messages", messages)
+                    .put("response_format", new JSONObject().put("type", "json_object"))
+                    .put("temperature", 0.2);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.setBearerAuth(apiKey);
+
+            HttpEntity<String> request = new HttpEntity<>(requestBody.toString(), headers);
+            ResponseEntity<String> response = restTemplate.exchange(
+                    OPENAI_BASE_URL, HttpMethod.POST, request, String.class);
+
+            if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
+                JSONObject json = new JSONObject(response.getBody());
+                String content = json
+                        .getJSONArray("choices")
+                        .getJSONObject(0)
+                        .getJSONObject("message")
+                        .getString("content");
+
+                JSONObject parsed = new JSONObject(content);
+                String translated = parsed.optString("translatedText", "").trim();
+                if (translated.isEmpty()) {
+                    translated = cleanText;
+                }
+                String detected = parsed.optString("detectedSourceLang", "").trim().toLowerCase();
+                if (detected.isEmpty() || detected.equals("auto") || detected.equals("und")) {
+                    detected = normalizedSource.equals("auto")
+                            ? (normalizedTarget.equals("en") ? "es" : "en")
+                            : normalizedSource;
+                } else if (detected.contains("-")) {
+                    detected = detected.split("-")[0];
+                }
+
+                return new TranslateResponseDTO(translated, detected);
+            }
+
+            throw new IllegalStateException("OpenAI API returned unexpected status: " + response.getStatusCode());
+        } catch (IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Error translating text ({} -> {}): {}", normalizedSource, normalizedTarget, e.getMessage());
+            throw new IllegalStateException("Failed to translate text. Please try again later.", e);
         }
     }
 
