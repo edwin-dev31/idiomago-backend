@@ -45,7 +45,7 @@ public class SecurityConfig {
 			.cors(cors -> cors.configurationSource(corsConfigurationSource()))
 			.authorizeHttpRequests(request -> {
 				request.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
-				request.requestMatchers(HttpMethod.GET, "/", "/api/translations/**").permitAll();
+				request.requestMatchers(HttpMethod.GET, "/", "/health", "/api/translations/**").permitAll();
 				request.requestMatchers(HttpMethod.POST, "/auth/login", "/auth/register").permitAll();
 				request.requestMatchers(HttpMethod.GET, "/oauth2/**", "/login/oauth2/**").permitAll();
 				request.requestMatchers(HttpMethod.GET, "/auth/verify-email**").permitAll();
