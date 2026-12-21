@@ -2,7 +2,7 @@ name: Backend CI
 
 on:
   push:
-    branches: [main, develop, migration]
+    branches: [main, develop]
   pull_request:
     branches: [main, develop]
 
@@ -31,11 +31,8 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
 
-      - name: Grant execute permission for mvnw
-        run: chmod +x mvnw
-
       - name: Compile main and test sources
-        run: ./mvnw -B clean test-compile
+        run: mvn -B clean test-compile
 
   unit-tests:
     name: Unit Tests
@@ -51,9 +48,6 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
 
-      - name: Grant execute permission for mvnw
-        run: chmod +x mvnw
-
       - name: Detect and run unit tests
         run: |
           UNIT_TESTS=$(find src/test/java -type f -name "*Test.java" ! -name "*IntegrationTest.java" ! -name "*IT.java" ! -name "*ApplicationTests.java")
@@ -61,7 +55,7 @@ jobs:
             echo "No unit tests found — skipping."
             exit 0
           fi
-          ./mvnw -B test -Dtest="!*ApplicationTests,!*IT,!*IntegrationTest" -DfailIfNoTests=false
+          mvn -B test -Dtest="!*ApplicationTests,!*IT,!*IntegrationTest" -DfailIfNoTests=false
 
       - name: Upload unit test reports
         if: always()
@@ -85,9 +79,6 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
 
-      - name: Grant execute permission for mvnw
-        run: chmod +x mvnw
-
       - name: Detect and run integration tests
         run: |
           INT_TESTS=$(find src/test/java -type f \( -name "*ApplicationTests.java" -o -name "*IT.java" -o -name "*IntegrationTest.java" \))
@@ -95,7 +86,7 @@ jobs:
             echo "No integration tests found — skipping."
             exit 0
           fi
-          ./mvnw -B test -Dtest="*ApplicationTests,*IT,*IntegrationTest" -DfailIfNoTests=false
+          mvn -B test -Dtest="*ApplicationTests,*IT,*IntegrationTest" -DfailIfNoTests=false
 
       - name: Upload integration test reports
         if: always()
@@ -113,7 +104,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Run Trivy vulnerability & misconfiguration scan
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -168,11 +159,8 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
 
-      - name: Grant execute permission for mvnw
-        run: chmod +x mvnw
-
       - name: Package application JAR
-        run: ./mvnw -B package -DskipTests
+        run: mvn -B package -DskipTests
 
       - name: Start app and verify public & protected endpoints
         env:
