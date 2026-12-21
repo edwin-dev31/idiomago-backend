@@ -31,12 +31,8 @@ public class ReactionController {
     }
 
     @GetMapping("/word/{wordId}")
-    public ResponseEntity<Object> getByWordTranslation(@PathVariable Long wordId) {
-        List<ReactionDTO> reactions = service.getByWordTranslationId(wordId);
-        if (reactions.isEmpty()) {
-            return ResponseEntity.status(404).body(new ErrorResponse("No reactions were found for the word"));
-        }
-        return ResponseEntity.ok(reactions);
+    public ResponseEntity<List<ReactionDTO>> getByWordTranslation(@PathVariable Long wordId) {
+        return ResponseEntity.ok(service.getByWordTranslationId(wordId));
     }
 
     @DeleteMapping("/{id}")
