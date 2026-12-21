@@ -19,7 +19,10 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Configuration
 @EnableWebSecurity
@@ -28,14 +31,17 @@ public class SecurityConfig {
 	private final JwtAuthenticationFilter jwtAuthFilter;
 	private final OAuth2AuthenticationSuccessHandler oAuth2SuccessHandler;
 	private final String frontendBaseUrl;
+	private final String corsAllowedOrigins;
 
 	public SecurityConfig(
 			JwtAuthenticationFilter jwtAuthFilter,
 			OAuth2AuthenticationSuccessHandler oAuth2SuccessHandler,
-			@Value("${app.frontend.base-url:http://localhost:5173}") String frontendBaseUrl) {
+			@Value("${app.frontend.base-url:http://localhost:5173}") String frontendBaseUrl,
+			@Value("${app.cors.allowed-origins:${app.frontend.base-url:http://localhost:5173}}") String corsAllowedOrigins) {
 		this.jwtAuthFilter = jwtAuthFilter;
 		this.oAuth2SuccessHandler = oAuth2SuccessHandler;
 		this.frontendBaseUrl = frontendBaseUrl;
+		this.corsAllowedOrigins = corsAllowedOrigins;
 	}
 
 	@Bean
@@ -78,8 +84,19 @@ public class SecurityConfig {
 
 	@Bean
 	public CorsConfigurationSource corsConfigurationSource() {
+		Set<String> origins = new LinkedHashSet<>();
+		if (corsAllowedOrigins != null && !corsAllowedOrigins.isBlank()) {
+			Arrays.stream(corsAllowedOrigins.split(","))
+					.map(String::trim)
+					.filter(s -> !s.isBlank())
+					.forEach(origins::add);
+		}
+		if (frontendBaseUrl != null && !frontendBaseUrl.isBlank()) {
+			origins.add(frontendBaseUrl.trim());
+		}
+
 		CorsConfiguration configuration = new CorsConfiguration();
-		configuration.setAllowedOrigins(List.of(frontendBaseUrl));
+		configuration.setAllowedOrigins(List.copyOf(origins));
 		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 		configuration.setAllowedHeaders(List.of("*"));
 		configuration.setAllowCredentials(true);
