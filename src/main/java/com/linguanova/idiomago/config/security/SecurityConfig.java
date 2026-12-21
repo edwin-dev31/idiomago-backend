@@ -13,6 +13,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -29,16 +30,19 @@ import java.util.Set;
 public class SecurityConfig {
 
 	private final JwtAuthenticationFilter jwtAuthFilter;
+	private final MobileOAuth2ClientFilter mobileOAuth2ClientFilter;
 	private final OAuth2AuthenticationSuccessHandler oAuth2SuccessHandler;
 	private final String frontendBaseUrl;
 	private final String corsAllowedOrigins;
 
 	public SecurityConfig(
 			JwtAuthenticationFilter jwtAuthFilter,
+			MobileOAuth2ClientFilter mobileOAuth2ClientFilter,
 			OAuth2AuthenticationSuccessHandler oAuth2SuccessHandler,
 			@Value("${app.frontend.base-url:http://localhost:5173}") String frontendBaseUrl,
 			@Value("${app.cors.allowed-origins:${app.frontend.base-url:http://localhost:5173}}") String corsAllowedOrigins) {
 		this.jwtAuthFilter = jwtAuthFilter;
+		this.mobileOAuth2ClientFilter = mobileOAuth2ClientFilter;
 		this.oAuth2SuccessHandler = oAuth2SuccessHandler;
 		this.frontendBaseUrl = frontendBaseUrl;
 		this.corsAllowedOrigins = corsAllowedOrigins;
@@ -67,6 +71,7 @@ public class SecurityConfig {
 			.oauth2Login(oauth -> oauth
 				.successHandler(oAuth2SuccessHandler)
 			)
+			.addFilterBefore(mobileOAuth2ClientFilter, OAuth2AuthorizationRequestRedirectFilter.class)
 			.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
 			.build();
 	}
