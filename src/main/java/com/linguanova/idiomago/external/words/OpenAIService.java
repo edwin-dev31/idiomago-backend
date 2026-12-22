@@ -1,5 +1,8 @@
 package com.linguanova.idiomago.external.words;
 
+import com.linguanova.idiomago.presentation.dto.roleplay.RoleplayRequestDTO;
+import com.linguanova.idiomago.presentation.dto.roleplay.RoleplayResponseDTO;
+import com.linguanova.idiomago.presentation.dto.roleplay.RoleplayTurnDTO;
 import com.linguanova.idiomago.presentation.dto.translator.RefineTranslationResponseDTO;
 import com.linguanova.idiomago.presentation.dto.translator.RefinedIdiomDTO;
 import com.linguanova.idiomago.presentation.dto.translator.TranslateResponseDTO;
@@ -246,6 +249,109 @@ public class OpenAIService {
             log.error("Error refining contextual translation ({} -> {}): {}", sourceLang, targetLang, e.getMessage());
             throw new IllegalStateException("Failed to refine contextual translation. Please try again later.", e);
         }
+    }
+
+    public RoleplayResponseDTO generateRoleplayReply(RoleplayRequestDTO request) {
+        String targetLang = (request.targetLanguage() == null || request.targetLanguage().isBlank())
+                ? "en" : request.targetLanguage().trim();
+        String nativeLang = (request.nativeLanguage() == null || request.nativeLanguage().isBlank())
+                ? "es" : request.nativeLanguage().trim();
+        String level = (request.level() == null || request.level().isBlank())
+                ? "B1" : request.level().trim().toUpperCase();
+
+        String systemPrompt = """
+                You are a warm, realistic conversation partner for language roleplay practice.
+                Stay in character for the requested scenario and reply naturally in the target language (%s) appropriate for CEFR level %s.
+                Rules:
+                1. Keep "reply" concise (1-3 natural sentences) and always end with a natural follow-up question or cue so the learner can keep talking.
+                2. Provide "translation": a natural translation of your reply into the learner's native language (%s).
+                3. Provide "feedback": one brief, encouraging coaching tip in %s if the learner made a grammar/naturalness slip or could sound more idiomatic; otherwise give a short positive note (max 1-2 sentences).
+                4. If target expressions were provided, detect any that the learner used (exact or conjugated form) in "usedExpressions", and try to naturally weave one into the conversation when helpful.
+                5. Provide "suggestedReplies": exactly 2 short, natural reply ideas in %s that the learner could say next.
+                6. Return ONLY a valid JSON object with these exact keys:
+                {
+                  "reply": "...",
+                  "translation": "...",
+                  "feedback": "...",
+                  "usedExpressions": ["..."],
+                  "suggestedReplies": ["...", "..."]
+                }
+                """.formatted(targetLang, level, nativeLang, nativeLang, targetLang);
+
+        StringBuilder userPrompt = new StringBuilder();
+        userPrompt.append("Scenario: ").append(request.scenario().trim()).append("\n");
+        if (request.customContext() != null && !request.customContext().isBlank()) {
+            userPrompt.append("Additional user-provided context (adapt the roleplay closely to this): ")
+                    .append(request.customContext().trim())
+                    .append("\n");
+        }
+        if (request.targetExpressions() != null && !request.targetExpressions().isEmpty()) {
+            userPrompt.append("Learner target expressions to practice: ")
+                    .append(String.join(", ", request.targetExpressions()))
+                    .append("\n");
+        }
+        if (request.history() != null && !request.history().isEmpty()) {
+            userPrompt.append("\nConversation so far:\n");
+            for (RoleplayTurnDTO turn : request.history()) {
+                userPrompt.append(turn.role()).append(": ").append(turn.content()).append("\n");
+            }
+        }
+        userPrompt.append("\nLatest learner message:\n").append(request.userMessage().trim());
+
+        try {
+            var options = OpenAiChatOptions.builder()
+                    .model(baseModel)
+                    .responseFormat(OpenAiChatModel.ResponseFormat.builder()
+                            .type(OpenAiChatModel.ResponseFormat.Type.JSON_OBJECT)
+                            .build());
+
+            String content = chatClient.prompt()
+                    .system(systemPrompt)
+                    .user(userPrompt.toString())
+                    .options(options)
+                    .call()
+                    .content();
+
+            if (content == null || content.isBlank()) {
+                throw new IllegalStateException("OpenAI returned empty content");
+            }
+
+            JsonNode parsed = jsonMapper.readTree(content);
+            String reply = textOrDefault(parsed, "reply", "").trim();
+            if (reply.isEmpty()) {
+                throw new IllegalStateException("OpenAI returned empty roleplay reply");
+            }
+            String translation = textOrDefault(parsed, "translation", "").trim();
+            String feedback = textOrDefault(parsed, "feedback", "").trim();
+
+            List<String> usedExpressions = stringList(parsed.path("usedExpressions"));
+            List<String> suggestedReplies = stringList(parsed.path("suggestedReplies"));
+            if (suggestedReplies.size() > 3) {
+                suggestedReplies = suggestedReplies.subList(0, 3);
+            }
+
+            return new RoleplayResponseDTO(reply, translation, feedback, usedExpressions, suggestedReplies);
+        } catch (IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Error generating roleplay reply for scenario '{}': {}", request.scenario(), e.getMessage());
+            throw new IllegalStateException("Failed to generate roleplay response. Please try again later.", e);
+        }
+    }
+
+    private static List<String> stringList(JsonNode node) {
+        List<String> result = new ArrayList<>();
+        if (node != null && node.isArray()) {
+            for (JsonNode item : node) {
+                if (item.isString()) {
+                    String val = item.asString().trim();
+                    if (!val.isEmpty()) {
+                        result.add(val);
+                    }
+                }
+            }
+        }
+        return result;
     }
 
     private static String textOrDefault(JsonNode node, String field, String fallback) {

@@ -1,5 +1,7 @@
 package com.linguanova.idiomago.external.words;
 
+import com.linguanova.idiomago.presentation.dto.roleplay.RoleplayRequestDTO;
+import com.linguanova.idiomago.presentation.dto.roleplay.RoleplayResponseDTO;
 import com.linguanova.idiomago.presentation.dto.translator.RefineTranslationResponseDTO;
 import com.linguanova.idiomago.presentation.dto.translator.TranslateResponseDTO;
 import org.junit.jupiter.api.BeforeEach;
@@ -158,5 +160,39 @@ class OpenAIServiceTest {
         assertEquals("perro", result.getWord());
         assertEquals("The dog is friendly.", result.getExample());
         assertEquals("A domesticated canine.", result.getDescription());
+    }
+
+    @Test
+    void generateRoleplayReply_parsesStructuredRoleplayResponse() {
+        String payload = """
+                {
+                  "reply": "Welcome! Do you have your boarding pass ready?",
+                  "translation": "¡Bienvenido! ¿Tiene su pase de abordar listo?",
+                  "feedback": "Muy natural tu saludo.",
+                  "usedExpressions": ["check in"],
+                  "suggestedReplies": ["Yes, here it is on my phone.", "Let me pull it up quickly."]
+                }
+                """;
+
+        when(chatClient.prompt().system(anyString()).user(anyString()).options(any(ChatOptions.Builder.class)).call().content())
+                .thenReturn(payload);
+
+        RoleplayRequestDTO req = new RoleplayRequestDTO(
+                "Airport check-in",
+                "Flying to Madrid with one carry-on bag",
+                "en",
+                "es",
+                "B1",
+                "Hi, I need to check in for my flight to Madrid.",
+                java.util.List.of(),
+                java.util.List.of("check in")
+        );
+
+        RoleplayResponseDTO result = openAIService.generateRoleplayReply(req);
+
+        assertEquals("Welcome! Do you have your boarding pass ready?", result.reply());
+        assertEquals(1, result.usedExpressions().size());
+        assertEquals("check in", result.usedExpressions().get(0));
+        assertEquals(2, result.suggestedReplies().size());
     }
 }
