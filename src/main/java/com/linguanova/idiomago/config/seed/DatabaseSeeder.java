@@ -2,12 +2,19 @@ package com.linguanova.idiomago.config.seed;
 
 import com.linguanova.idiomago.persistence.entity.CategoryEntity;
 import com.linguanova.idiomago.persistence.entity.CollectionEntity;
+import com.linguanova.idiomago.persistence.entity.FavoriteEntity;
+import com.linguanova.idiomago.persistence.entity.FavoriteId;
 import com.linguanova.idiomago.persistence.entity.LanguageEntity;
 import com.linguanova.idiomago.persistence.entity.LearningItemEntity;
+import com.linguanova.idiomago.persistence.entity.ReactionEntity;
+import com.linguanova.idiomago.persistence.entity.ReviewLogEntity;
 import com.linguanova.idiomago.persistence.entity.UserEntity;
+import com.linguanova.idiomago.persistence.entity.WordTranslationEntity;
 import com.linguanova.idiomago.persistence.repository.*;
+import com.linguanova.idiomago.util.ExerciseMode;
 import com.linguanova.idiomago.util.LearningItemType;
 import com.linguanova.idiomago.util.MasteryStatus;
+import com.linguanova.idiomago.util.ReviewRating;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,11 +22,13 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,11 +74,17 @@ public class DatabaseSeeder implements ApplicationRunner {
             "Emotions"
     );
 
+    private static final List<String> SAMPLE_EMOJIS = List.of("👍", "❤️", "🔥", "💯");
+
     private final ILanguageRepository languageRepository;
     private final ICategoryRepository categoryRepository;
     private final IUserRepository userRepository;
+    private final IWordTransalationRepository wordTranslationRepository;
+    private final ReactionRepository reactionRepository;
+    private final IFavoriteRepository favoriteRepository;
     private final ICollectionRepository collectionRepository;
     private final ILearningItemRepository learningItemRepository;
+    private final IReviewLogRepository reviewLogRepository;
     private final ILearningSituationRepository situationRepository;
     private final ILearningExpressionRepository expressionRepository;
     private final PasswordEncoder passwordEncoder;
@@ -84,8 +99,12 @@ public class DatabaseSeeder implements ApplicationRunner {
             ILanguageRepository languageRepository,
             ICategoryRepository categoryRepository,
             IUserRepository userRepository,
+            IWordTransalationRepository wordTranslationRepository,
+            ReactionRepository reactionRepository,
+            IFavoriteRepository favoriteRepository,
             ICollectionRepository collectionRepository,
             ILearningItemRepository learningItemRepository,
+            IReviewLogRepository reviewLogRepository,
             ILearningSituationRepository situationRepository,
             ILearningExpressionRepository expressionRepository,
             PasswordEncoder passwordEncoder,
@@ -97,8 +116,12 @@ public class DatabaseSeeder implements ApplicationRunner {
         this.languageRepository = languageRepository;
         this.categoryRepository = categoryRepository;
         this.userRepository = userRepository;
+        this.wordTranslationRepository = wordTranslationRepository;
+        this.reactionRepository = reactionRepository;
+        this.favoriteRepository = favoriteRepository;
         this.collectionRepository = collectionRepository;
         this.learningItemRepository = learningItemRepository;
+        this.reviewLogRepository = reviewLogRepository;
         this.situationRepository = situationRepository;
         this.expressionRepository = expressionRepository;
         this.passwordEncoder = passwordEncoder;
@@ -129,17 +152,24 @@ public class DatabaseSeeder implements ApplicationRunner {
         int addedLanguages = seedLanguages();
         int addedCategories = seedCategories();
         UserEntity demoUser = seedDemoUser();
-        int addedVaultItems = seedDemoVault(demoUser);
+        List<LearningItemEntity> createdVaultItems = seedDemoVault(demoUser);
+        int addedReviewLogs = seedDemoReviewLogs(demoUser, createdVaultItems);
+        int addedReactions = seedDemoReactions(demoUser);
+        int addedFavorites = seedDemoFavorites(demoUser);
 
         log.info(
-                "Idiomago seed complete -> Languages: {} (+{}), Categories: {} (+{}), Situations: {}, Expressions: {}, Demo Vault Items Added: {} (demo login: {} / {})",
+                "Idiomago seed complete -> Languages: {} (+{}), Categories: {} (+{}), Situations: {}, Expressions: {}, "
+                        + "Demo Vault Items: +{}, Review Logs: +{}, Reactions: +{}, Favorites: +{} (demo login: {} / {})",
                 languageRepository.count(),
                 addedLanguages,
                 categoryRepository.count(),
                 addedCategories,
                 situationRepository.count(),
                 expressionRepository.count(),
-                addedVaultItems,
+                createdVaultItems.size(),
+                addedReviewLogs,
+                addedReactions,
+                addedFavorites,
                 demoEmail,
                 demoPassword
         );
@@ -183,10 +213,10 @@ public class DatabaseSeeder implements ApplicationRunner {
         });
     }
 
-    private int seedDemoVault(UserEntity demoUser) {
+    private List<LearningItemEntity> seedDemoVault(UserEntity demoUser) {
         List<CollectionEntity> existingCollections = collectionRepository.findByUserIdOrderByNameAsc(demoUser.getId());
         if (!existingCollections.isEmpty()) {
-            return 0;
+            return List.of();
         }
 
         CollectionEntity travelCol = new CollectionEntity();
@@ -220,8 +250,81 @@ public class DatabaseSeeder implements ApplicationRunner {
                         "I actually started working here three years ago.", idiomsCol)
         );
 
-        learningItemRepository.saveAll(starterItems);
-        return starterItems.size();
+        return learningItemRepository.saveAll(starterItems);
+    }
+
+    private int seedDemoReviewLogs(UserEntity demoUser, List<LearningItemEntity> createdItems) {
+        if (createdItems.isEmpty() || !reviewLogRepository.findByUserIdOrderByReviewedAtDesc(demoUser.getId()).isEmpty()) {
+            return 0;
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        List<ReviewLogEntity> logs = new ArrayList<>();
+        int count = Math.min(3, createdItems.size());
+        for (int i = 0; i < count; i++) {
+            ReviewLogEntity logEntry = new ReviewLogEntity();
+            logEntry.setUser(demoUser);
+            logEntry.setLearningItem(createdItems.get(i));
+            logEntry.setExerciseMode(i == 0 ? ExerciseMode.FLASHCARD : (i == 1 ? ExerciseMode.CLOZE : ExerciseMode.LISTENING));
+            logEntry.setRating(i == 2 ? ReviewRating.EASY : ReviewRating.GOOD);
+            logEntry.setPreviousIntervalDays(0);
+            logEntry.setNewIntervalDays(i == 2 ? 4 : 1);
+            logEntry.setPreviousStatus(MasteryStatus.NEW);
+            logEntry.setNewStatus(MasteryStatus.LEARNING);
+            logEntry.setReviewedAt(i == 0 ? now.minusDays(1) : now.minusHours(2 - i));
+            logs.add(logEntry);
+        }
+
+        reviewLogRepository.saveAll(logs);
+        return logs.size();
+    }
+
+    private int seedDemoReactions(UserEntity demoUser) {
+        if (reactionRepository.count() > 0) {
+            return 0;
+        }
+
+        List<WordTranslationEntity> sampleTranslations =
+                wordTranslationRepository.findAll(PageRequest.of(0, SAMPLE_EMOJIS.size())).getContent();
+        if (sampleTranslations.isEmpty()) {
+            return 0;
+        }
+
+        List<ReactionEntity> reactions = new ArrayList<>();
+        for (int i = 0; i < sampleTranslations.size(); i++) {
+            ReactionEntity reaction = new ReactionEntity();
+            reaction.setUser(demoUser);
+            reaction.setWordTranslation(sampleTranslations.get(i));
+            reaction.setEmoji(SAMPLE_EMOJIS.get(i % SAMPLE_EMOJIS.size()));
+            reactions.add(reaction);
+        }
+
+        reactionRepository.saveAll(reactions);
+        return reactions.size();
+    }
+
+    private int seedDemoFavorites(UserEntity demoUser) {
+        if (!favoriteRepository.findAllByUserId(demoUser.getId()).isEmpty()) {
+            return 0;
+        }
+
+        List<WordTranslationEntity> sampleTranslations =
+                wordTranslationRepository.findAll(PageRequest.of(0, 3)).getContent();
+        if (sampleTranslations.isEmpty()) {
+            return 0;
+        }
+
+        List<FavoriteEntity> favorites = new ArrayList<>();
+        for (WordTranslationEntity wt : sampleTranslations) {
+            FavoriteEntity fav = new FavoriteEntity();
+            fav.setId(new FavoriteId(demoUser.getId(), wt.getId()));
+            fav.setUser(demoUser);
+            fav.setWordTranslation(wt);
+            favorites.add(fav);
+        }
+
+        favoriteRepository.saveAll(favorites);
+        return favorites.size();
     }
 
     private LearningItemEntity buildItem(

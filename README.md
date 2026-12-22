@@ -42,7 +42,7 @@ docker compose up -d
 
 ### 3. Initialize schema & run full database seed (1 command)
 
-Runs all Flyway migrations (`V1`–`V9`: tables, views, 6 situations, ~91 curated phrasal verbs/idioms/vocabulary/false friends) **plus** seeds 12 languages, 10 categories, a verified demo account, and starter Vault SRS items:
+Runs all Flyway migrations (`V1`–`V9`: tables, views, 6 situations, ~91 curated phrasal verbs/idioms/vocabulary/false friends) **plus** seeds 12 languages, 10 categories, a verified demo account, starter Vault SRS items, review logs, reactions (`👍`, `❤️`, `🔥`, `💯`), and favorites:
 
 ```bash
 # macOS / Linux
