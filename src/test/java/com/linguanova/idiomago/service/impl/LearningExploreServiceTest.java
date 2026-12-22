@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.util.List;
 import java.util.Optional;
@@ -152,7 +153,7 @@ class LearningExploreServiceTest {
                 .expression("countertop").meaningEs("mesón de cocina").register(ExpressionRegister.NEUTRAL)
                 .exampleSentence("On the countertop.").exampleTranslation("En el mesón.").build();
 
-        when(expressionRepository.search(eq("home"), eq(ExpressionType.VOCABULARY), isNull(), isNull(), eq("counter"), any(Pageable.class)))
+        when(expressionRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(entity)));
 
         Page<LearningExpressionDTO> page = service.searchExpressions(" home ", ExpressionType.VOCABULARY, " ", "", "counter", 0, 20);

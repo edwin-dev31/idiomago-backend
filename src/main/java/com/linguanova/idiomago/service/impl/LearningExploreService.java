@@ -9,12 +9,16 @@ import com.linguanova.idiomago.util.ExpressionRegister;
 import com.linguanova.idiomago.util.ExpressionType;
 import com.linguanova.idiomago.util.exception.DuplicateResourceException;
 import com.linguanova.idiomago.util.exception.ResourceNotFoundException;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -112,14 +116,44 @@ public class LearningExploreService {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), 100);
 
-        return expressionRepository.search(
-                emptyToNull(situationSlug),
-                type,
-                emptyToNull(baseVerb),
-                emptyToNull(languageCode),
-                emptyToNull(search),
-                PageRequest.of(safePage, safeSize)
-        ).map(this::toExpressionDTO);
+        String slug = emptyToNull(situationSlug);
+        String verb = emptyToNull(baseVerb);
+        String lang = emptyToNull(languageCode);
+        String term = emptyToNull(search);
+
+        Specification<LearningExpressionEntity> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (slug != null) {
+                predicates.add(cb.equal(cb.lower(root.get("situation").get("slug")), slug.toLowerCase()));
+            }
+            if (type != null) {
+                predicates.add(cb.equal(root.get("type"), type));
+            }
+            if (verb != null) {
+                predicates.add(cb.equal(cb.lower(root.get("baseVerb")), verb.toLowerCase()));
+            }
+            if (lang != null) {
+                predicates.add(cb.equal(cb.lower(root.get("languageCode")), lang.toLowerCase()));
+            }
+            if (term != null) {
+                String pattern = "%" + term.toLowerCase() + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("expression")), pattern),
+                        cb.like(cb.lower(root.get("meaningEs")), pattern),
+                        cb.like(cb.lower(root.get("exampleSentence")), pattern)
+                ));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Sort sort = Sort.by(
+                Sort.Order.asc("situation.sortOrder"),
+                Sort.Order.asc("type"),
+                Sort.Order.asc("expression")
+        );
+
+        return expressionRepository.findAll(spec, PageRequest.of(safePage, safeSize, sort))
+                .map(this::toExpressionDTO);
     }
 
     @Transactional(readOnly = true)
