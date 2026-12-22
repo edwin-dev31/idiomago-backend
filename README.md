@@ -1,100 +1,78 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/Java-17-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17">
-  <img src="https://img.shields.io/badge/Spring_Boot-3.4.4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot 3.4.4">
-  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL">
-  <img src="https://img.shields.io/badge/OAuth2-Google%20|%20GitHub%20|%20Facebook-EB5424?style=for-the-badge&logo=auth0&logoColor=white" alt="OAuth2">
-  <img src="https://img.shields.io/badge/OpenAI-Integration-412991?style=for-the-badge&logo=openai&logoColor=white" alt="OpenAI">
+  <img src="https://img.shields.io/badge/Java-25-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 25">
+  <img src="https://img.shields.io/badge/Spring_Boot-4.2.1-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot 4.2.1">
+  <img src="https://img.shields.io/badge/Spring_AI-2.1.1-6DB33F?style=for-the-badge&logo=spring&logoColor=white" alt="Spring AI 2.1.1">
+  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 16">
   <img src="https://img.shields.io/badge/MIT-License-green?style=for-the-badge" alt="MIT License">
 </p>
 
-# IdiomaGo Backend
+# Idiomago Backend
 
-Backend for a language learning platform built with **Spring Boot 3** and **Java 17**. Provides secure authentication (JWT + OAuth2), word translation management, AI-powered vocabulary generation, and multi-language support.
+Open-source backend for **Idiomago** — a contextual language-learning platform built with **Spring Boot 4.2.1**, **Java 25**, **Spring AI 2.1.1**, and **PostgreSQL 16**.
 
 ## Features
 
 | Feature | Description |
 |---------|-------------|
-| **Authentication** | Register, login, email verification + OAuth2 (Google, GitHub, Facebook) |
-| **Word Management** | CRUD for translations across multiple languages |
-| **AI Vocabulary** | OpenAI-powered intelligent word suggestions |
-| **Multi-Language** | Built-in support for multiple languages |
-| **Email Service** | Verification emails on registration |
-| **PostgreSQL** | Persistent relational data via JPA/Hibernate + Flyway migrations |
+| **Contextual Learning Catalog** | Curated real-life situations (Home, Travel, Dining, Work, Casual, Emotions) with Phrasal Verbs, Idioms, Vocabulary & False Friends (`GET`/`POST`/`PATCH`) |
+| **Vault & Spaced Repetition (SRS)** | Personal learning vault, collections, due queue, and SM-2 spaced repetition engine |
+| **AI Translator & Contextual Refine** | Base translation fallback (`gpt-6-luna`) + contextual idiom refinement (`gpt-5.4-mini`) via Spring AI |
+| **Authentication** | JWT + email verification + OAuth2 (Google, GitHub) with Web & Android Capacitor deep-link support |
+| **PostgreSQL + Flyway** | Versioned schema migrations (`V1`–`V9`) + idempotent open-source seed command |
 
-## Tech Stack
+## Quick Start (Open Source — 1 Command Seed)
 
-| Technology | Purpose |
-|------------|---------|
-| **Java 17** | Language |
-| **Spring Boot 3.4.4** | Core framework |
-| **Spring Security** | JWT + OAuth2 authentication |
-| **Spring Data JPA / Hibernate** | ORM & persistence |
-| **PostgreSQL** | Relational database |
-| **Flyway** | Database migrations |
-| **MapStruct** | Object mapping |
-| **JJWT** | JSON Web Token handling |
-| **Jakarta Mail** | Email verification |
-| **OpenAI API** | AI vocabulary generation |
-| **Docker** | Containerization |
+### Prerequisites
+- **JDK 25**
+- **Docker** (for PostgreSQL)
 
-## Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `BACKEND_BASE_URL` | `http://localhost:1731/idiomago` | Backend API base URL |
-| `FRONTEND_BASE_URL` | `http://localhost:5173` | Frontend app URL for CORS and redirects |
-
-Set these in your environment or via `application-prod.properties`.
-
-## Prerequisites
-
-- JDK 17+
-- Maven
-- PostgreSQL (or Docker)
-- OpenAI API key (for AI features)
-- OAuth credentials (Google, GitHub, Facebook) — optional
-
-## Getting Started
-
-### 1. Clone
+### 1. Clone & configure environment
 
 ```bash
 git clone https://github.com/edwin-dev31/idiomago-backend.git
 cd idiomago-backend
+cp .env.example .env
 ```
 
-### 2. Start the database
+### 2. Start PostgreSQL
 
 ```bash
 docker compose up -d
 ```
 
-### 3. Build
+### 3. Initialize schema & run full database seed (1 command)
+
+Runs all Flyway migrations (`V1`–`V9`: tables, views, 6 situations, ~91 curated phrasal verbs/idioms/vocabulary/false friends) **plus** seeds 12 languages, 10 categories, a verified demo account, starter Vault SRS items, review logs, reactions (`👍`, `❤️`, `🔥`, `💯`), and favorites:
 
 ```bash
-./mvnw clean package
+# macOS / Linux
+./mvnw spring-boot:run -Dspring-boot.run.arguments="--app.seed.only=true"
+
+# Windows PowerShell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--app.seed.only=true"
 ```
 
-### 4. Run
+> **Demo account created by the seeder:** `demo@idiomago.local` / `Demo1234!`
+> The seeder is **100% idempotent** — running it multiple times never duplicates records.
+
+### 4. Start the API
 
 ```bash
-java -jar target/idiomago-0.0.1-SNAPSHOT.jar
+./mvnw spring-boot:run
 ```
 
-Server starts at **`http://localhost:1731/idiomago`**.
+Server starts at **`http://localhost:1731/idiomago`** (Health check: `GET /idiomago/health`).
+
+## Running Tests
+
+```bash
+./mvnw test
+```
 
 ## Frontend
 
-This backend powers the [**IdiomaGo Frontend**](https://github.com/edwin-dev31/idiomago-frontend) — the React + Vite UI for the language learning platform.
+This backend powers [**Idiomago Frontend**](https://github.com/edwin-dev31/idiomago-frontend) (React + Vite + Capacitor Android APK).
 
 ## License
 
 Distributed under the **MIT License**. See [LICENSE](./LICENSE) for more information.
-
----
-
-<p align="center">
-  <a href="https://github.com/edwin-dev31/idiomago-backend/issues">Report a bug</a> ·
-  <a href="https://github.com/edwin-dev31/idiomago-backend/pulls">Request a feature</a>
-</p>
