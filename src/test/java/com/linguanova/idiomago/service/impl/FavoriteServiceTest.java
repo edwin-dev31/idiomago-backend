@@ -2,9 +2,13 @@ package com.linguanova.idiomago.service.impl;
 
 import com.linguanova.idiomago.persistence.entity.FavoriteEntity;
 import com.linguanova.idiomago.persistence.entity.FavoriteId;
+import com.linguanova.idiomago.persistence.entity.LanguageEntity;
+import com.linguanova.idiomago.persistence.entity.LearningItemEntity;
 import com.linguanova.idiomago.persistence.entity.UserEntity;
+import com.linguanova.idiomago.persistence.entity.WordEntity;
 import com.linguanova.idiomago.persistence.entity.WordTranslationEntity;
 import com.linguanova.idiomago.persistence.repository.IFavoriteRepository;
+import com.linguanova.idiomago.persistence.repository.ILearningItemRepository;
 import com.linguanova.idiomago.persistence.repository.IUserRepository;
 import com.linguanova.idiomago.persistence.repository.IWordTransalationRepository;
 import com.linguanova.idiomago.presentation.dto.favorite.CreateFavoriteDTO;
@@ -36,12 +40,20 @@ class FavoriteServiceTest {
     private IWordTransalationRepository wordTranslationRepository;
     @Mock
     private IFavoriteMapper mapper;
+    @Mock
+    private ILearningItemRepository learningItemRepository;
 
     private FavoriteService service;
 
     @BeforeEach
     void setUp() {
-        service = new FavoriteService(repository, userRepository, wordTranslationRepository, mapper);
+        service = new FavoriteService(
+                repository,
+                userRepository,
+                wordTranslationRepository,
+                mapper,
+                learningItemRepository
+        );
     }
 
     @Test
@@ -65,6 +77,42 @@ class FavoriteServiceTest {
 
         assertSame(expected, result);
         assertEquals(new FavoriteId(1L, 10L), entity.getId());
+    }
+
+    @Test
+    void save_alsoAddsWordToUserVaultWhenNotAlreadyPresent() {
+        CreateFavoriteDTO dto = new CreateFavoriteDTO();
+        dto.setUserId(1L);
+        dto.setWordTranslationId(10L);
+
+        UserEntity user = new UserEntity();
+        user.setId(1L);
+
+        WordEntity word = new WordEntity();
+        word.setName("serendipity");
+        LanguageEntity lang = new LanguageEntity();
+        lang.setCode("en");
+
+        WordTranslationEntity wt = new WordTranslationEntity();
+        wt.setWord(word);
+        wt.setLanguage(lang);
+        wt.setTranslatedWord("serendipia");
+        wt.setTranslatedExample("Finding that book was pure serendipity.");
+
+        FavoriteEntity entity = new FavoriteEntity();
+        FavoriteDTO expected = new FavoriteDTO();
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(wordTranslationRepository.findById(10L)).thenReturn(Optional.of(wt));
+        when(mapper.mapFrom(dto, user, wt)).thenReturn(entity);
+        when(repository.save(entity)).thenReturn(entity);
+        when(mapper.mapTo(entity)).thenReturn(expected);
+        when(learningItemRepository.existsByUserIdAndSourceTextIgnoreCase(1L, "serendipity"))
+                .thenReturn(false);
+
+        service.save(dto);
+
+        verify(learningItemRepository).save(any(LearningItemEntity.class));
     }
 
     @Test

@@ -17,6 +17,8 @@ public interface ILearningItemRepository
 
 	Optional<LearningItemEntity> findByIdAndUserId(Long id, Long userId);
 
+	boolean existsByUserIdAndSourceTextIgnoreCase(Long userId, String sourceText);
+
 	long countByUserIdAndMasteryStatus(Long userId, MasteryStatus masteryStatus);
 
 	@Query("""
