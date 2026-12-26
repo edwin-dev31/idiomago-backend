@@ -1,5 +1,8 @@
 package com.linguanova.idiomago.external.words;
 
+import com.linguanova.idiomago.presentation.dto.interview.EvaluateInterviewAnswerRequestDTO;
+import com.linguanova.idiomago.presentation.dto.interview.EvaluateInterviewAnswerResponseDTO;
+import com.linguanova.idiomago.presentation.dto.interview.InterviewVocabDTO;
 import com.linguanova.idiomago.presentation.dto.roleplay.RoleplayRequestDTO;
 import com.linguanova.idiomago.presentation.dto.roleplay.RoleplayResponseDTO;
 import com.linguanova.idiomago.presentation.dto.roleplay.RoleplayTurnDTO;
@@ -336,6 +339,91 @@ public class OpenAIService {
         } catch (Exception e) {
             log.error("Error generating roleplay reply for scenario '{}': {}", request.scenario(), e.getMessage());
             throw new IllegalStateException("Failed to generate roleplay response. Please try again later.", e);
+        }
+    }
+
+    public EvaluateInterviewAnswerResponseDTO evaluateInterviewAnswer(EvaluateInterviewAnswerRequestDTO request) {
+        String targetLang = (request.targetLanguage() == null || request.targetLanguage().isBlank())
+                ? "en" : request.targetLanguage().trim();
+        String nativeLang = (request.nativeLanguage() == null || request.nativeLanguage().isBlank())
+                ? "es" : request.nativeLanguage().trim();
+        String role = (request.roleFocus() == null || request.roleFocus().isBlank())
+                ? "SOFTWARE_DEV" : request.roleFocus().trim();
+
+        String systemPrompt = """
+                You are an encouraging, expert technical interview communication coach.
+                The learner is practicing how to express a real job-interview idea in %s (role focus: %s).
+                Evaluate their response for clarity, grammar, and natural interview phrasing.
+                Rules:
+                1. "score": integer 0-100 reflecting meaning accuracy + naturalness (be fair and encouraging; minor slips still score 75-90).
+                2. "verdict": short 3-6 word headline in %s (e.g., "¡Muy buena respuesta!", "Clara, pero puede sonar más natural").
+                3. "improvedAnswer": a polished, natural version in %s that a strong candidate would say in a real interview (1-3 sentences).
+                4. "feedback": 1-2 concise sentences in %s explaining what worked well and one concrete improvement.
+                5. "keyVocab": 2-4 useful expressions or technical-interview phrases from "improvedAnswer" with their natural meaning in %s.
+                6. Return ONLY a valid JSON object with these exact keys:
+                {
+                  "score": 85,
+                  "verdict": "...",
+                  "improvedAnswer": "...",
+                  "feedback": "...",
+                  "keyVocab": [
+                    { "expression": "...", "meaningEs": "..." }
+                  ]
+                }
+                """.formatted(targetLang, role, nativeLang, targetLang, nativeLang, nativeLang);
+
+        StringBuilder userPrompt = new StringBuilder();
+        userPrompt.append("Task / Idea to express: ").append(request.promptEs().trim()).append("\n");
+        if (request.sampleAnswer() != null && !request.sampleAnswer().isBlank()) {
+            userPrompt.append("Reference model answer: ").append(request.sampleAnswer().trim()).append("\n");
+        }
+        userPrompt.append("Learner's answer:\n\"\"\"\n").append(request.userAnswer().trim()).append("\n\"\"\"");
+
+        try {
+            var options = OpenAiChatOptions.builder()
+                    .model(baseModel)
+                    .responseFormat(OpenAiChatModel.ResponseFormat.builder()
+                            .type(OpenAiChatModel.ResponseFormat.Type.JSON_OBJECT)
+                            .build());
+
+            String content = chatClient.prompt()
+                    .system(systemPrompt)
+                    .user(userPrompt.toString())
+                    .options(options)
+                    .call()
+                    .content();
+
+            if (content == null || content.isBlank()) {
+                throw new IllegalStateException("OpenAI returned empty content");
+            }
+
+            JsonNode parsed = jsonMapper.readTree(content);
+            int score = parsed.path("score").isNumber() ? parsed.path("score").asInt() : 75;
+            score = Math.max(0, Math.min(100, score));
+
+            String verdict = textOrDefault(parsed, "verdict", "¡Buen intento!").trim();
+            String improvedAnswer = textOrDefault(parsed, "improvedAnswer",
+                    request.sampleAnswer() != null ? request.sampleAnswer() : request.userAnswer()).trim();
+            String feedback = textOrDefault(parsed, "feedback", "").trim();
+
+            List<InterviewVocabDTO> vocab = new ArrayList<>();
+            JsonNode vocabNode = parsed.path("keyVocab");
+            if (vocabNode.isArray()) {
+                for (JsonNode item : vocabNode) {
+                    String expr = textOrDefault(item, "expression", "").trim();
+                    String meaning = textOrDefault(item, "meaningEs", "").trim();
+                    if (!expr.isEmpty() && !meaning.isEmpty()) {
+                        vocab.add(new InterviewVocabDTO(expr, meaning));
+                    }
+                }
+            }
+
+            return new EvaluateInterviewAnswerResponseDTO(score, verdict, improvedAnswer, feedback, vocab);
+        } catch (IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Error evaluating interview answer: {}", e.getMessage());
+            throw new IllegalStateException("Failed to evaluate interview answer. Please try again later.", e);
         }
     }
 
