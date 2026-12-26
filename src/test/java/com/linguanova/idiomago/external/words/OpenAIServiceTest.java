@@ -1,5 +1,7 @@
 package com.linguanova.idiomago.external.words;
 
+import com.linguanova.idiomago.presentation.dto.interview.EvaluateInterviewAnswerRequestDTO;
+import com.linguanova.idiomago.presentation.dto.interview.EvaluateInterviewAnswerResponseDTO;
 import com.linguanova.idiomago.presentation.dto.roleplay.RoleplayRequestDTO;
 import com.linguanova.idiomago.presentation.dto.roleplay.RoleplayResponseDTO;
 import com.linguanova.idiomago.presentation.dto.translator.RefineTranslationResponseDTO;
@@ -194,5 +196,39 @@ class OpenAIServiceTest {
         assertEquals(1, result.usedExpressions().size());
         assertEquals("check in", result.usedExpressions().get(0));
         assertEquals(2, result.suggestedReplies().size());
+    }
+
+    @Test
+    void evaluateInterviewAnswer_parsesScoreFeedbackAndVocab() {
+        String payload = """
+                {
+                  "score": 88,
+                  "verdict": "¡Muy buena respuesta!",
+                  "improvedAnswer": "Last year I led the planning and evaluated several technologies.",
+                  "feedback": "Clara y directa; 'evaluated' suena más natural que 'validated'.",
+                  "keyVocab": [
+                    { "expression": "evaluate technologies", "meaningEs": "evaluar tecnologías" }
+                  ]
+                }
+                """;
+
+        when(chatClient.prompt().system(anyString()).user(anyString()).options(any(ChatOptions.Builder.class)).call().content())
+                .thenReturn(payload);
+
+        EvaluateInterviewAnswerRequestDTO req = new EvaluateInterviewAnswerRequestDTO(
+                "El año pasado trabajé en un proyecto...",
+                "Last year I worked on a project to plan and validate technologies.",
+                "Last year I was responsible for planning and evaluating technologies.",
+                "FULLSTACK",
+                "en",
+                "es"
+        );
+
+        EvaluateInterviewAnswerResponseDTO result = openAIService.evaluateInterviewAnswer(req);
+
+        assertEquals(88, result.score());
+        assertEquals("¡Muy buena respuesta!", result.verdict());
+        assertEquals(1, result.keyVocab().size());
+        assertEquals("evaluate technologies", result.keyVocab().get(0).expression());
     }
 }
