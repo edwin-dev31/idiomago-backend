@@ -1,10 +1,12 @@
 package com.linguanova.idiomago.presentation.controller;
 
 import com.linguanova.idiomago.config.security.AuthenticatedUserService;
+import com.linguanova.idiomago.presentation.dto.vault.BatchImportResultDTO;
 import com.linguanova.idiomago.presentation.dto.vault.CreateLearningItemDTO;
 import com.linguanova.idiomago.presentation.dto.vault.LearningItemDTO;
 import com.linguanova.idiomago.presentation.dto.vault.UpdateLearningItemDTO;
 import com.linguanova.idiomago.service.impl.LearningItemService;
+import com.linguanova.idiomago.service.impl.VaultBatchImportService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,6 +18,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -30,13 +33,15 @@ class VaultItemControllerTest {
     @Mock
     private LearningItemService learningItemService;
     @Mock
+    private VaultBatchImportService batchImportService;
+    @Mock
     private AuthenticatedUserService authenticatedUserService;
 
     private VaultItemController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new VaultItemController(learningItemService, authenticatedUserService);
+        controller = new VaultItemController(learningItemService, batchImportService, authenticatedUserService);
     }
 
     @Test
@@ -74,5 +79,30 @@ class VaultItemControllerTest {
         assertSame(item, controller.toggleStudy(10L, Map.of("studyEnabled", true)).getBody());
         assertEquals(HttpStatus.NO_CONTENT, controller.deleteItem(10L).getStatusCode());
         verify(learningItemService).delete(4L, 10L);
+    }
+
+    @Test
+    void importItemsAndDownloadTemplate_delegateCorrectly() {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "words.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                new byte[]{1, 2, 3}
+        );
+        BatchImportResultDTO expected = new BatchImportResultDTO();
+        expected.setImportedCount(2);
+
+        when(authenticatedUserService.getCurrentUserId()).thenReturn(7L);
+        when(batchImportService.importFile(7L, file, "en", "es", true, true, List.of(3L))).thenReturn(expected);
+        when(batchImportService.generateExcelTemplate()).thenReturn(new byte[]{1, 2, 3});
+
+        ResponseEntity<BatchImportResultDTO> importRes = controller.importItems(
+                file, "en", "es", true, true, List.of(3L));
+        assertEquals(HttpStatus.CREATED, importRes.getStatusCode());
+        assertSame(expected, importRes.getBody());
+
+        ResponseEntity<byte[]> xlsxRes = controller.downloadImportTemplate();
+        assertEquals(HttpStatus.OK, xlsxRes.getStatusCode());
+        assertArrayEquals(new byte[]{1, 2, 3}, xlsxRes.getBody());
     }
 }

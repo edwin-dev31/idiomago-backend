@@ -1,10 +1,12 @@
 package com.linguanova.idiomago.presentation.controller;
 
 import com.linguanova.idiomago.config.security.AuthenticatedUserService;
+import com.linguanova.idiomago.presentation.dto.vault.BatchImportResultDTO;
 import com.linguanova.idiomago.presentation.dto.vault.CreateLearningItemDTO;
 import com.linguanova.idiomago.presentation.dto.vault.LearningItemDTO;
 import com.linguanova.idiomago.presentation.dto.vault.UpdateLearningItemDTO;
 import com.linguanova.idiomago.service.impl.LearningItemService;
+import com.linguanova.idiomago.service.impl.VaultBatchImportService;
 import com.linguanova.idiomago.util.LearningItemType;
 import com.linguanova.idiomago.util.MasteryStatus;
 import jakarta.validation.Valid;
@@ -12,10 +14,15 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -23,12 +30,15 @@ import java.util.Map;
 public class VaultItemController {
 
 	private final LearningItemService learningItemService;
+	private final VaultBatchImportService batchImportService;
 	private final AuthenticatedUserService authenticatedUserService;
 
 	public VaultItemController(
 			LearningItemService learningItemService,
+			VaultBatchImportService batchImportService,
 			AuthenticatedUserService authenticatedUserService) {
 		this.learningItemService = learningItemService;
+		this.batchImportService = batchImportService;
 		this.authenticatedUserService = authenticatedUserService;
 	}
 
@@ -65,6 +75,37 @@ public class VaultItemController {
 		Long userId = authenticatedUserService.getCurrentUserId();
 		LearningItemDTO created = learningItemService.create(userId, dto);
 		return ResponseEntity.status(HttpStatus.CREATED).body(created);
+	}
+
+	@PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	public ResponseEntity<BatchImportResultDTO> importItems(
+			@RequestParam("file") MultipartFile file,
+			@RequestParam(defaultValue = "en") String defaultSourceLanguageCode,
+			@RequestParam(defaultValue = "es") String defaultTargetLanguageCode,
+			@RequestParam(defaultValue = "true") boolean studyEnabled,
+			@RequestParam(defaultValue = "true") boolean skipDuplicates,
+			@RequestParam(required = false) List<Long> collectionIds) {
+		Long userId = authenticatedUserService.getCurrentUserId();
+		BatchImportResultDTO result = batchImportService.importFile(
+				userId,
+				file,
+				defaultSourceLanguageCode,
+				defaultTargetLanguageCode,
+				studyEnabled,
+				skipDuplicates,
+				collectionIds
+		);
+		return ResponseEntity.status(HttpStatus.CREATED).body(result);
+	}
+
+	@GetMapping("/import/template")
+	public ResponseEntity<byte[]> downloadImportTemplate() {
+		byte[] data = batchImportService.generateExcelTemplate();
+		HttpHeaders headers = new HttpHeaders();
+		headers.setContentType(MediaType.parseMediaType(
+				"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+		headers.setContentDisposition(ContentDisposition.attachment().filename("idiomago-vault-template.xlsx").build());
+		return ResponseEntity.ok().headers(headers).body(data);
 	}
 
 	@PutMapping("/{id}")

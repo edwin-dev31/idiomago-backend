@@ -19,6 +19,13 @@ public interface ILearningItemRepository
 
 	boolean existsByUserIdAndSourceTextIgnoreCase(Long userId, String sourceText);
 
+	@Query("""
+		SELECT LOWER(TRIM(i.sourceText)), LOWER(TRIM(i.sourceLanguageCode)), LOWER(TRIM(i.targetLanguageCode))
+		FROM LearningItemEntity i
+		WHERE i.user.id = :userId
+		""")
+	List<Object[]> findExistingKeysByUserId(@Param("userId") Long userId);
+
 	long countByUserIdAndMasteryStatus(Long userId, MasteryStatus masteryStatus);
 
 	@Query("""
