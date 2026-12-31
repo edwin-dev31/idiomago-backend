@@ -1,6 +1,6 @@
 package com.linguanova.idiomago.util.mapper.interfaces.word;
 
-import com.linguanova.idiomago.persistence.entity.WordEntity;
+import com.linguanova.idiomago.persistence.entity.vocabulary.WordEntity;
 import com.linguanova.idiomago.presentation.dto.word.CreateWordDTO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;

@@ -1,6 +1,6 @@
 package com.linguanova.idiomago.presentation.dto.wordTranslation;
 
-import com.linguanova.idiomago.persistence.entity.UserEntity;
+import com.linguanova.idiomago.persistence.entity.auth.UserEntity;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

@@ -1,9 +1,9 @@
 package com.linguanova.idiomago.service.srs;
 
-import com.linguanova.idiomago.persistence.entity.LearningItemEntity;
-import com.linguanova.idiomago.util.ExerciseMode;
-import com.linguanova.idiomago.util.MasteryStatus;
-import com.linguanova.idiomago.util.ReviewRating;
+import com.linguanova.idiomago.persistence.entity.vault.LearningItemEntity;
+import com.linguanova.idiomago.util.enums.ExerciseMode;
+import com.linguanova.idiomago.util.enums.MasteryStatus;
+import com.linguanova.idiomago.util.enums.ReviewRating;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;

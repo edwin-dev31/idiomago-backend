@@ -1,7 +1,7 @@
 package com.linguanova.idiomago.config.jwt;
 
-import com.linguanova.idiomago.persistence.entity.UserEntity;
-import com.linguanova.idiomago.persistence.repository.IUserRepository;
+import com.linguanova.idiomago.persistence.entity.auth.UserEntity;
+import com.linguanova.idiomago.persistence.repository.auth.IUserRepository;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;

@@ -1,6 +1,6 @@
 package com.linguanova.idiomago.service.interfaces;
 
-import com.linguanova.idiomago.persistence.entity.LanguageEntity;
+import com.linguanova.idiomago.persistence.entity.vocabulary.LanguageEntity;
 import com.linguanova.idiomago.presentation.dto.language.CreateLanguageDTO;
 import java.util.List;
 import java.util.Optional;

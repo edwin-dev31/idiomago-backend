@@ -1,6 +1,6 @@
 package com.linguanova.idiomago.presentation.dto.progress;
 
-import com.linguanova.idiomago.util.MasteryStatus;
+import com.linguanova.idiomago.util.enums.MasteryStatus;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

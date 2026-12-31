@@ -1,6 +1,6 @@
 package com.linguanova.idiomago.presentation.dto.vault;
 
-import com.linguanova.idiomago.util.LearningItemType;
+import com.linguanova.idiomago.util.enums.LearningItemType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;

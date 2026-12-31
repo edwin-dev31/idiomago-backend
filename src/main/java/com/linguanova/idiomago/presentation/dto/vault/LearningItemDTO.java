@@ -1,7 +1,7 @@
 package com.linguanova.idiomago.presentation.dto.vault;
 
-import com.linguanova.idiomago.util.LearningItemType;
-import com.linguanova.idiomago.util.MasteryStatus;
+import com.linguanova.idiomago.util.enums.LearningItemType;
+import com.linguanova.idiomago.util.enums.MasteryStatus;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;

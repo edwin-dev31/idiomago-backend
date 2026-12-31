@@ -7,7 +7,7 @@ import org.springframework.web.client.RestClient;
 import java.util.List;
 import java.util.Map;
 
-import static com.linguanova.idiomago.util.AppRoutes.LANGUAGE_BASE_URL;
+import static com.linguanova.idiomago.util.constants.AppRoutes.LANGUAGE_BASE_URL;
 
 @Component
 public class LanguageApiClient {

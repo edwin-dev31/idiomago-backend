@@ -1,7 +1,7 @@
 package com.linguanova.idiomago.util.mapper.interfaces.category;
 
 
-import com.linguanova.idiomago.persistence.entity.CategoryEntity;
+import com.linguanova.idiomago.persistence.entity.vocabulary.CategoryEntity;
 import com.linguanova.idiomago.presentation.dto.category.CategoryDTO;
 import com.linguanova.idiomago.presentation.dto.category.CreateCategotyDTO;
 import org.mapstruct.Mapper;

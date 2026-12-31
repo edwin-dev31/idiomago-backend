@@ -1,6 +1,6 @@
 package com.linguanova.idiomago.service.interfaces;
 
-import com.linguanova.idiomago.persistence.entity.UserEntity;
+import com.linguanova.idiomago.persistence.entity.auth.UserEntity;
 import com.linguanova.idiomago.presentation.dto.user.CreateUserDTO;
 import com.linguanova.idiomago.presentation.dto.user.UserDTO;
 import com.linguanova.idiomago.presentation.dto.user.UserUpdateDTO;

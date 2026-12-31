@@ -1,6 +1,6 @@
 package com.linguanova.idiomago.util.mapper.impl.user;
 
-import com.linguanova.idiomago.persistence.entity.UserEntity;
+import com.linguanova.idiomago.persistence.entity.auth.UserEntity;
 import com.linguanova.idiomago.presentation.dto.user.UserDTO;
 import com.linguanova.idiomago.util.mapper.interfaces.user.IUserMapper;
 import java.util.List;
