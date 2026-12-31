@@ -2,7 +2,7 @@ package com.linguanova.idiomago.config.security;
 
 import com.linguanova.idiomago.config.jwt.JwtUtil;
 import com.linguanova.idiomago.presentation.dto.user.CreateUserDTO;
-import com.linguanova.idiomago.service.impl.UserService;
+import com.linguanova.idiomago.service.impl.auth.UserService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

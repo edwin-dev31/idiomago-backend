@@ -17,7 +17,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Map;
 
-import static com.linguanova.idiomago.util.AppRoutes.CLOUDYNARY_URL;
+import static com.linguanova.idiomago.util.constants.AppRoutes.CLOUDYNARY_URL;
 
 @Service
 public class CloudinaryService {

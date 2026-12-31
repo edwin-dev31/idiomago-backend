@@ -1,8 +1,8 @@
 package com.linguanova.idiomago.presentation.dto.practice;
 
 import com.linguanova.idiomago.presentation.dto.vault.LearningItemDTO;
-import com.linguanova.idiomago.util.ExerciseMode;
-import com.linguanova.idiomago.util.ReviewRating;
+import com.linguanova.idiomago.util.enums.ExerciseMode;
+import com.linguanova.idiomago.util.enums.ReviewRating;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

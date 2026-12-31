@@ -1,8 +1,8 @@
 package com.linguanova.idiomago.config.security;
 
 import com.linguanova.idiomago.config.jwt.JwtUtil;
-import com.linguanova.idiomago.persistence.entity.UserEntity;
-import com.linguanova.idiomago.service.impl.UserService;
+import com.linguanova.idiomago.persistence.entity.auth.UserEntity;
+import com.linguanova.idiomago.service.impl.auth.UserService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

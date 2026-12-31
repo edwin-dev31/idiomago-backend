@@ -1,8 +1,8 @@
 package com.linguanova.idiomago.util.mapper.interfaces.favorite;
 
-import com.linguanova.idiomago.persistence.entity.FavoriteEntity;
-import com.linguanova.idiomago.persistence.entity.UserEntity;
-import com.linguanova.idiomago.persistence.entity.WordTranslationEntity;
+import com.linguanova.idiomago.persistence.entity.engagement.FavoriteEntity;
+import com.linguanova.idiomago.persistence.entity.auth.UserEntity;
+import com.linguanova.idiomago.persistence.entity.vocabulary.WordTranslationEntity;
 import com.linguanova.idiomago.presentation.dto.favorite.CreateFavoriteDTO;
 import com.linguanova.idiomago.presentation.dto.favorite.FavoriteDTO;
 import org.mapstruct.Mapper;

@@ -1,6 +1,6 @@
 package com.linguanova.idiomago.persistence.view;
 
-import com.linguanova.idiomago.util.Visibility;
+import com.linguanova.idiomago.util.enums.Visibility;
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;

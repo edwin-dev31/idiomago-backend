@@ -14,7 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.net.URI;
 import java.util.Random;
 
-import static com.linguanova.idiomago.util.AppRoutes.IMAGES_BASE_URL;
+import static com.linguanova.idiomago.util.constants.AppRoutes.IMAGES_BASE_URL;
 
 @Service
 public class UnsplashService {

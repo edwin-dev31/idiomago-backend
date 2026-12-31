@@ -1,6 +1,6 @@
 package com.linguanova.idiomago.service.srs;
 
-import com.linguanova.idiomago.util.MasteryStatus;
+import com.linguanova.idiomago.util.enums.MasteryStatus;
 
 import java.time.LocalDateTime;
 

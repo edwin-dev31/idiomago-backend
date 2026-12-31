@@ -1,7 +1,7 @@
 package com.linguanova.idiomago.presentation.dto.practice;
 
-import com.linguanova.idiomago.util.ExerciseMode;
-import com.linguanova.idiomago.util.ReviewRating;
+import com.linguanova.idiomago.util.enums.ExerciseMode;
+import com.linguanova.idiomago.util.enums.ReviewRating;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

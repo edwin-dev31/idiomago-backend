@@ -1,13 +1,13 @@
 package com.linguanova.idiomago.external.words;
 
 import com.linguanova.idiomago.external.images.UnsplashService;
-import com.linguanova.idiomago.persistence.entity.UserEntity;
-import com.linguanova.idiomago.persistence.entity.WordTranslationEntity;
-import com.linguanova.idiomago.persistence.repository.IUserRepository;
+import com.linguanova.idiomago.persistence.entity.auth.UserEntity;
+import com.linguanova.idiomago.persistence.entity.vocabulary.WordTranslationEntity;
+import com.linguanova.idiomago.persistence.repository.auth.IUserRepository;
 import com.linguanova.idiomago.presentation.dto.wordTranslation.SaveMultipleWordTranslationDTO;
 import com.linguanova.idiomago.presentation.dto.wordTranslation.SaveSingleWordTranslationDTO;
-import com.linguanova.idiomago.service.impl.WordTranslationService;
-import com.linguanova.idiomago.util.Visibility;
+import com.linguanova.idiomago.service.impl.vocabulary.WordTranslationService;
+import com.linguanova.idiomago.util.enums.Visibility;
 import com.linguanova.idiomago.util.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 

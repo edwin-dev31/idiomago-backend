@@ -1,6 +1,6 @@
 package com.linguanova.idiomago.presentation.dto.wordTranslation;
 
-import com.linguanova.idiomago.util.Visibility;
+import com.linguanova.idiomago.util.enums.Visibility;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;

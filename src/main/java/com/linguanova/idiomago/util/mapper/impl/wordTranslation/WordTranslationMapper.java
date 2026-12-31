@@ -1,6 +1,6 @@
 package com.linguanova.idiomago.util.mapper.impl.wordTranslation;
 
-import com.linguanova.idiomago.persistence.entity.WordTranslationEntity;
+import com.linguanova.idiomago.persistence.entity.vocabulary.WordTranslationEntity;
 import com.linguanova.idiomago.presentation.dto.wordTranslation.WordTranslationDTO;
 import com.linguanova.idiomago.util.mapper.interfaces.wordTranslation.IWordTranslationMapper;
 import java.util.List;

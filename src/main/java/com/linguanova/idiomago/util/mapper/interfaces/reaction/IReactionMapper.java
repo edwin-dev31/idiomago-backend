@@ -1,8 +1,8 @@
 package com.linguanova.idiomago.util.mapper.interfaces.reaction;
 
-import com.linguanova.idiomago.persistence.entity.ReactionEntity;
-import com.linguanova.idiomago.persistence.entity.UserEntity;
-import com.linguanova.idiomago.persistence.entity.WordTranslationEntity;
+import com.linguanova.idiomago.persistence.entity.engagement.ReactionEntity;
+import com.linguanova.idiomago.persistence.entity.auth.UserEntity;
+import com.linguanova.idiomago.persistence.entity.vocabulary.WordTranslationEntity;
 import com.linguanova.idiomago.presentation.dto.reaction.CreateReactionDTO;
 import com.linguanova.idiomago.presentation.dto.reaction.ReactionDTO;
 import org.mapstruct.Mapper;

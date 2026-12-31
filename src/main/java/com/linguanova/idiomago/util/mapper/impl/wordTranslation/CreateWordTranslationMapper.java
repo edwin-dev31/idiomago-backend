@@ -1,8 +1,8 @@
 package com.linguanova.idiomago.util.mapper.impl.wordTranslation;
 
-import com.linguanova.idiomago.persistence.entity.LanguageEntity;
-import com.linguanova.idiomago.persistence.entity.WordEntity;
-import com.linguanova.idiomago.persistence.entity.WordTranslationEntity;
+import com.linguanova.idiomago.persistence.entity.vocabulary.LanguageEntity;
+import com.linguanova.idiomago.persistence.entity.vocabulary.WordEntity;
+import com.linguanova.idiomago.persistence.entity.vocabulary.WordTranslationEntity;
 import com.linguanova.idiomago.presentation.dto.wordTranslation.CreateWordTranslationDTO;
 import com.linguanova.idiomago.util.mapper.interfaces.wordTranslation.ICreateWordTranslationMapper;
 import org.springframework.stereotype.Component;

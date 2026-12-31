@@ -1,7 +1,7 @@
 package com.linguanova.idiomago.presentation.dto.explore;
 
-import com.linguanova.idiomago.util.ExpressionRegister;
-import com.linguanova.idiomago.util.ExpressionType;
+import com.linguanova.idiomago.util.enums.ExpressionRegister;
+import com.linguanova.idiomago.util.enums.ExpressionType;
 import jakarta.validation.constraints.Size;
 
 public record PatchLearningExpressionDTO(

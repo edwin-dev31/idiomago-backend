@@ -1,9 +1,9 @@
 package com.linguanova.idiomago.util.mapper.interfaces.wordTranslation;
 
 import com.linguanova.idiomago.presentation.dto.wordTranslation.CreateWordTranslationDTO;
-import com.linguanova.idiomago.persistence.entity.WordTranslationEntity;
-import com.linguanova.idiomago.persistence.entity.LanguageEntity;
-import com.linguanova.idiomago.persistence.entity.WordEntity;
+import com.linguanova.idiomago.persistence.entity.vocabulary.WordTranslationEntity;
+import com.linguanova.idiomago.persistence.entity.vocabulary.LanguageEntity;
+import com.linguanova.idiomago.persistence.entity.vocabulary.WordEntity;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Mappings;

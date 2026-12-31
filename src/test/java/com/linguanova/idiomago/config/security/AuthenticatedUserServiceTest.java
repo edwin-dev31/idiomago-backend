@@ -1,7 +1,7 @@
 package com.linguanova.idiomago.config.security;
 
-import com.linguanova.idiomago.persistence.entity.UserEntity;
-import com.linguanova.idiomago.persistence.repository.IUserRepository;
+import com.linguanova.idiomago.persistence.entity.auth.UserEntity;
+import com.linguanova.idiomago.persistence.repository.auth.IUserRepository;
 import com.linguanova.idiomago.util.exception.UnauthorizedException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
